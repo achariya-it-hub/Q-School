@@ -1,0 +1,32 @@
+📱 *Q-School Partner App – Quick Guide*
+
+*1️⃣ Get started*
+• Install *Q-School* from Google Play
+• Tap *Partner* on the first screen
+• New? Tap *Create a partner account* → enter name, mobile, email and a *password* (8+ characters, letter + number)
+• You get your own *referral code* ✅
+
+*2️⃣ Sign in*
+• Mobile number or email + password
+• Or tap *Sign in with Gmail*
+• Used a referral code before? Tap "Used a referral code before?", enter it once, then create a password
+• Forgot password? Ask Q-School admin for a reset 🔑
+
+*3️⃣ Admit a student* (tab: *Admit*)
+1. Student details – name, DOB, class, school
+2. Parent details – name, 10-digit mobile, email
+3. Centre, programme and fee
+4. Submit → you get the student's *ERP ID* (like STU-0007) and can send the confirmation to the parent 📩
+
+*4️⃣ Share your code* (tab: *Dashboard*)
+Tap *Copy Link* or *Show QR Code* and send it to parents 🔗
+
+*5️⃣ Track & get paid* (tabs: *Admissions* and *Earnings*)
+• See every student you brought + your commission
+• Add your *UPI / bank details* in *Earnings*
+• Commission: *10%* of the course fee (Trainer/HOC: flat *₹2,000*)
+• Student confirmed after the centre records the *first fee payment* → commission approved → paid *weekly* 💰
+
+⚠️ Your referral code is only for sharing – never share your *password*.
+
+Help: +91 99444 54840 (Mon–Sat, 9am–7pm) • info@theqschool.com
