@@ -543,6 +543,38 @@ export function setStudentTotalFee(id: string, totalFee: number, by = "Admin"): 
   });
 }
 
+/**
+ * Remove a payment that should not be on the student's record (e.g. a duplicate of money already recorded elsewhere).
+ * The student's status is left as it is; a full copy of the removed payment is kept in the audit trail.
+ */
+export function removeStudentPayment(id: string, receiptNo: string, reason: string, by = "Admin"): Promise<StudentRecord> {
+  return locked(async () => {
+    const all = await read();
+    const i = all.findIndex((s) => s.id === id);
+    if (i < 0) throw new Error("Student not found");
+    const list = studentPayments(all[i]);
+    const k = list.findIndex((p) => p.receiptNo === receiptNo);
+    if (k < 0) throw new Error("That payment was not found on this student (it may already have been removed). Refresh the page.");
+    const removed = list[k];
+    const rest = list.filter((_, n) => n !== k);
+    const next: StudentRecord = { ...all[i], payments: rest, payment: rest.length ? rest[rest.length - 1] : undefined };
+    if (!rest.length) delete next.payment;
+    all[i] = next;
+    await write(all);
+    await recordAuditLog({
+      action: "DELETE",
+      module: "Fees & Payments",
+      entityId: id,
+      entityName: all[i].studentName,
+      summary: `Payment of ₹${removed.amount.toLocaleString("en-IN")} (${removed.mode}, receipt ${removed.receiptNo}) removed from ${all[i].studentName} (${id}) · reason: ${reason}`,
+      performedBy: by,
+      previousData: removed as unknown as Record<string, unknown>,
+      newData: { paymentsLeft: rest.length, status: all[i].status },
+    }).catch(() => {});
+    return all[i];
+  });
+}
+
 export function setCentre(id: string, centreId: string, by = "Admin"): Promise<StudentRecord> {
   return locked(async () => {
     if (!ADMISSION_CENTRES.some((c) => c.id === centreId)) throw new Error("Unknown centre");

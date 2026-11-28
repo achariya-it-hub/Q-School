@@ -25,6 +25,32 @@ export default function PaymentsPage() {
   const [corrDue, setCorrDue] = useState("");
   const [corrBusy, setCorrBusy] = useState(false);
   const [corrErr, setCorrErr] = useState("");
+  const [rem, setRem] = useState<PaymentTxn | null>(null);
+  const [remWhy, setRemWhy] = useState("");
+  const [remBusy, setRemBusy] = useState(false);
+  const [remErr, setRemErr] = useState("");
+  const submitRemove = async () => {
+    if (!rem) return;
+    if (remWhy.trim().length < 3) return setRemErr("Enter a short reason.");
+    setRemBusy(true);
+    setRemErr("");
+    try {
+      const res = await fetch("/api/students", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: rem.accountId, action: "removePayment", receiptNo: rem.ref, reason: remWhy.trim() }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Could not remove the payment. Please refresh and try again.");
+      setRem(null);
+      show(`Payment ${rem.id} (${inr(rem.amount)}) removed`);
+      f.reloadStudents?.();
+    } catch (e) {
+      setRemErr((e as Error).message);
+    } finally {
+      setRemBusy(false);
+    }
+  };
   const openCorrect = (p: PaymentTxn) => {
     setCorr(p);
     setCorrAmt("");
@@ -218,6 +244,19 @@ export default function PaymentsPage() {
                       >
                         Correct
                       </button>
+                    ) : p.accountId.startsWith("STU-") && (p.status === "Success" || p.status === "Partly Paid") ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRem(p);
+                          setRemWhy("");
+                          setRemErr("");
+                        }}
+                        className="rounded-lg border border-red-200 px-2 py-1 text-[11.5px] font-semibold text-red-700 hover:bg-red-50"
+                        title="Remove this payment from the student's record"
+                      >
+                        Remove
+                      </button>
                     ) : null}
                   </Td>
                 </tr>
@@ -238,6 +277,32 @@ export default function PaymentsPage() {
           <p className="mt-4 text-[12px] text-[#6b807b]">Successful payments, all time, excluding refunds.</p>
         </Card>
       </div>
+      <Modal open={!!rem} title="Remove this payment?" onClose={() => setRem(null)}>
+        {rem && (
+          <div className="space-y-3 text-[13px]">
+            <div className="rounded-xl bg-[#FFF4F2] p-3">
+              <p className="font-semibold text-brand-ink">{rem.student}</p>
+              <p className="text-[#5C716C]">
+                {rem.id} · {rem.method} · {inr(rem.amount)} · {rem.ref}
+              </p>
+            </div>
+            <p className="text-[#41564f]">
+              This takes the payment off the student&apos;s record: the receipt and invoice disappear, the amount leaves your collections and the fee balance goes back up.
+              It cannot be undone from the screen; a full copy is kept in the Audit log.
+            </p>
+            <Field label="Reason">
+              <input className={inputCls} value={remWhy} onChange={(e) => setRemWhy(e.target.value)} placeholder="e.g. duplicate: already recorded on fee plan FA-1002" />
+            </Field>
+            {remErr && <p className="text-[12.5px] font-semibold text-red-600">{remErr}</p>}
+            <div className="flex justify-end gap-2 pt-1">
+              <Btn variant="ghost" onClick={() => setRem(null)}>
+                Cancel
+              </Btn>
+              <Btn onClick={submitRemove}>{remBusy ? "Removing…" : "Remove payment"}</Btn>
+            </div>
+          </div>
+        )}
+      </Modal>
       <Modal open={!!corr} title="Correct a recorded payment" onClose={() => setCorr(null)}>
         {corr && (
           <div className="space-y-3 text-[13px]">

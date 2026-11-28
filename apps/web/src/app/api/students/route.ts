@@ -20,6 +20,7 @@ import {
   addStudentsBulk,
   getStudent,
   listStudents,
+  removeStudentPayment,
   setCentre,
   setPayLinkStatus,
   setStudentTotalFee,
@@ -134,6 +135,13 @@ export async function PATCH(req: Request) {
     }
     if (b.action === "setTotalFee") {
       const student = await setStudentTotalFee(id, Number(b.totalFee), who.name);
+      return NextResponse.json({ ok: true, student });
+    }
+    if (b.action === "removePayment") {
+      if (who.kind !== "admin") return NextResponse.json({ error: "Only admins can remove a payment" }, { status: 403 });
+      const reason = str(b.reason, 200);
+      if (reason.length < 3) return NextResponse.json({ error: "Enter a short reason for removing the payment" }, { status: 400 });
+      const student = await removeStudentPayment(id, String(b.receiptNo ?? ""), reason, who.name);
       return NextResponse.json({ ok: true, student });
     }
     if (b.action === "setCentre") {
