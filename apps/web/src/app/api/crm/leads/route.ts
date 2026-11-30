@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { Stage } from "@qschool/shared";
 import { centreName } from "@qschool/shared";
 import { isAdmin } from "@/lib/crm/auth";
+import { maybeSyncLeadSheet } from "@/lib/crm/google-sheet";
 import { getLeadScope, inScope } from "@/lib/crm/scope";
 import {
   bulkIngestLeads,
@@ -31,6 +32,8 @@ async function who() {
 export async function GET() {
   const scope = await who();
   if (!scope) return deny();
+  // Pull any new rows from the Instagram-form Google Sheet (throttled, never blocks for more than a few seconds).
+  await maybeSyncLeadSheet().catch(() => {});
   const leads = (await listLeads()).filter((l) => inScope(scope, l));
   return NextResponse.json({ leads, scope: scope.centreId ?? "all" });
 }

@@ -110,6 +110,23 @@ export default function LeadSourcesPage() {
     load();
   };
 
+  const syncSheet = async () => {
+    setBusy("sheet");
+    try {
+      const r = await fetch("/api/integrations/google-sheet/sync", { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      show(
+        r.ok
+          ? `Google Sheet: ${d.created} new lead${d.created === 1 ? "" : "s"}, ${d.duplicate} merged, ${d.already} already imported${d.skipped ? `, ${d.skipped} test rows skipped` : ""}`
+          : d.errors?.join("; ") || d.error || "Sheet sync failed",
+      );
+    } catch {
+      show("Sheet sync failed. Check the connection.");
+    }
+    setBusy(null);
+    load();
+  };
+
   const copy = (u: string) => {
     navigator.clipboard?.writeText(u).then(
       () => show("Webhook URL copied"),
@@ -192,9 +209,19 @@ export default function LeadSourcesPage() {
 
               <div className="mt-4 flex flex-wrap gap-2">
                 {s.key === "meta" && (
+                  <Btn variant="ghost" icon="undo" onClick={syncSheet} disabled={busy === "sheet"}>
+                    {busy === "sheet" ? "Syncing sheet…" : "Sync Google Sheet"}
+                  </Btn>
+                )}
+                {s.key === "meta" && (
                   <Btn variant="ghost" icon="undo" onClick={sync} disabled={!s.canSync || busy === "sync"}>
                     {busy === "sync" ? "Syncing…" : "Sync now"}
                   </Btn>
+                )}
+                {s.key === "meta" && (
+                  <p className="w-full text-[11.5px] text-[#7B8E89]">
+                    The Instagram lead-form Google Sheet is connected: new rows are pulled in automatically whenever the CRM is opened, or instantly with “Sync Google Sheet”.
+                  </p>
                 )}
                 <button onClick={() => setOpenSteps(openSteps === s.key ? null : s.key)} className="ml-auto text-[12.5px] font-semibold text-brand-teal hover:underline">
                   {openSteps === s.key ? "Hide setup" : missing.length ? "How to connect" : "Setup steps"}
