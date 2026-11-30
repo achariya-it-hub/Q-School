@@ -45,10 +45,19 @@ export async function POST(req: Request) {
   const childName = text(body.childName, 120);
   const childAge = text(body.childAge, 60);
   const city = text(body.city, 100);
+  const organisation = text(body.organisation, 160);
   const centreId = ADMISSION_CENTRES.some((c) => c.id === body.centreId) ? String(body.centreId) : undefined;
   const preferredTime = text(body.preferredTime, 40);
   const message = text(body.message, 500);
-  const landing = body.landing === "admission";
+  const isAdmission = body.landing === "admission";
+  const isFranchisee = body.landing === "franchisee";
+
+  if (isFranchisee && !email) {
+    return NextResponse.json({ error: "Email address is required" }, { status: 400 });
+  }
+  if (isFranchisee && !city) {
+    return NextResponse.json({ error: "Preferred city / location is required" }, { status: 400 });
+  }
 
   const utm = {
     "UTM Source": text(body.utm_source, 80),
@@ -62,21 +71,29 @@ export async function POST(req: Request) {
   const leadName = childName ? `${childName} (Parent: ${parentName})` : parentName;
   const r = await ingestLead({
     sourceKey: "website",
-    source: landing ? "Admission Landing Page" : "Website",
+    source: isFranchisee ? "Franchisee Partnership" : isAdmission ? "Admission Landing Page" : "Website",
     name: leadName,
     phone,
     email: email || undefined,
-    interest: text(body.interest, 120),
+    interest: text(body.interest, 120) || (isFranchisee ? "Franchisee Partnership" : undefined),
     campaign: utm["UTM Campaign"] || undefined,
     location: centreId ? centreName(centreId) : city || undefined,
     centreId,
     message: message || undefined,
-    formName: landing ? "Q-School Admission Landing Page" : text(body.source ?? "website", 60),
+    formName: isFranchisee
+      ? "Q-School Franchisee Partnership Application"
+      : isAdmission
+        ? "Q-School Admission Application"
+        : text(body.source ?? "website", 60),
     extra: {
+      ...(isFranchisee ? { "Lead Destination": "Business development / franchisee partnership team" } : {}),
+      ...(isAdmission ? { "Lead Destination": "Q-School admission team" } : {}),
+      ...(organisation ? { Organisation: organisation } : {}),
       ...(childName ? { "Student Name": childName, "Parent Name": parentName } : {}),
       ...(childAge ? { childAgeOrGrade: childAge, ...(childName ? { Age: childAge } : {}) } : {}),
-      ...(city ? { preferredCentre: city } : {}),
+      ...(city ? { [isFranchisee ? "Preferred City / Location" : "preferredCentre"]: city } : {}),
       ...(preferredTime ? { "Preferred call time": preferredTime } : {}),
+      ...(body.consent ? { "Contact Consent": "Yes" } : {}),
       ...Object.fromEntries(Object.entries(utm).filter(([, v]) => v)),
     },
   });

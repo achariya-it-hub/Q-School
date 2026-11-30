@@ -4,13 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-const NAV = [
+const NAV: { href: string; label: string; prominent?: boolean }[] = [
   { href: "/", label: "Home" },
   { href: "/#programs", label: "Programs" },
   { href: "/neo-sapiens", label: "Neo Sapiens" },
-  { href: "/q-school-ecosystem", label: "Q-School Ecosystem" },
   { href: "/rbiq", label: "RBIQ" },
   { href: "/#centres", label: "Our Centres" },
+  { href: "/admissions", label: "Admission", prominent: true },
+  { href: "/franchisee-partnership", label: "Franchisee Partnership", prominent: true },
 ];
 
 export function SiteHeader() {
@@ -92,7 +93,13 @@ export function SiteHeader() {
                 key={item.href}
                 href={item.href}
                 aria-current={on ? "true" : undefined}
-                className={`nav-tile whitespace-nowrap rounded-xl px-3 lg:px-3.5 py-2 text-xs lg:text-sm font-semibold ${on ? "nav-tile-on" : "text-[#41564f]"}`}
+                className={`nav-tile whitespace-nowrap rounded-xl px-2.5 lg:px-3.5 py-2 text-xs lg:text-sm font-semibold ${
+                  on
+                    ? "nav-tile-on"
+                    : item.prominent
+                      ? "border border-[#bfe3d9] bg-[#eef8f5] font-bold text-brand-deep hover:border-brand-teal hover:bg-[#dff3ed]"
+                      : "text-[#41564f]"
+                }`}
               >
                 {item.label}
               </Link>

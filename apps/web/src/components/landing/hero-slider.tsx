@@ -44,7 +44,7 @@ const SLIDES: {
     watching: 39,
   },
   {
-    photo: { src: "/images/classroom-centre.jpg", alt: "Q-School Physical Learning Centre Classroom" },
+    photo: { src: "/images/rbiq/rbiq-hero.jpg", alt: "Q-School Physical Learning Centre Classroom" },
     art: "laptop",
     path: "quantum-classroom",
     title: "Small-Batch Interactive Learning",
@@ -80,7 +80,7 @@ const SLIDES: {
     watching: 37,
   },
   {
-    photo: { src: "/images/mentor-student.jpg", alt: "1:1 BMIT Assessment & Personalized Mentorship" },
+    photo: { src: "/images/bmit-hero.png", alt: "1:1 BMIT Assessment & Personalized Mentorship" },
     art: "pencil",
     path: "bmit-counselling",
     title: "1:1 BMIT Assessment & Cognitive Mapping",

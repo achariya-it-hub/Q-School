@@ -111,8 +111,13 @@ export function SiteFooter({ stickyCtaSpace = false }: { stickyCtaSpace?: boolea
               </Link>
             </li>
             <li>
-              <Link href="/q-school-ecosystem" className="hover:text-white transition">
-                Q-School Ecosystem
+              <Link href="/admissions" className="hover:text-[#2BD6B4] font-semibold transition">
+                Admission
+              </Link>
+            </li>
+            <li>
+              <Link href="/franchisee-partnership" className="hover:text-[#2BD6B4] font-semibold transition">
+                Franchisee Partnership
               </Link>
             </li>
             <li className="pt-1 border-t border-white/10">
