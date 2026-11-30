@@ -23,8 +23,15 @@ Every new row becomes a lead at stage **Enquiry**, auto-assigned to a counsellor
 ## When it syncs
 1. **Automatically** whenever someone opens Leads & Pipeline (at most once every 3 minutes).
 2. **Admin → Lead Sources → Meta Ads card → “Sync Google Sheet”** for an immediate pull.
-3. **Instant (optional):** paste [sheet-to-crm.gs](sheet-to-crm.gs) into the sheet's Apps Script and add an *On change* trigger. It calls
-   `https://erp.theqschool.com/api/integrations/google-sheet/sync?key=<LEADS_WEBHOOK_KEY>` each time the sheet changes.
+3. **Automatic, within seconds (recommended):** paste [sheet-to-crm.gs](sheet-to-crm.gs) into the sheet's *Extensions → Apps Script*, set your key, and run `installTriggers` once. It tells the CRM every time a row is added, plus every 5 minutes as a safety net. It calls
+   `https://erp.theqschool.com/api/integrations/google-sheet/sync?key=<SHEET_SYNC_KEY>`.
+
+## The full flow
+```
+Meta / Instagram lead form → Google Sheet (Meta's Leads Center) → Apps Script trigger → CRM: Leads & Pipeline (Enquiry)
+```
+Meta → Sheet is set up in Meta (Business Suite → Leads Center → CRM integration / your connector).
+Sheet → CRM is this project: the Apps Script trigger makes it automatic without anyone opening the CRM.
 
 ## Settings (all optional — the defaults already point at this sheet)
 | Variable | Meaning |
@@ -33,12 +40,13 @@ Every new row becomes a lead at stage **Enquiry**, auto-assigned to a counsellor
 | `LEADS_SHEET_GID` | Tab id (`gid=` in the URL). Default `0` |
 | `LEADS_SHEET_CSV_URL` | Use this CSV link instead (for example *File → Share → Publish to web → CSV*) |
 | `LEADS_SHEET_AUTO` | `false` turns off the automatic pull when the CRM is opened |
-| `LEADS_WEBHOOK_KEY` | Secret used by the Apps Script / scheduler call (already used by your other webhooks) |
+| `SHEET_SYNC_KEY` | Secret used only by the sheet's Apps Script (set it in Vercel and in the script) |
+| `LEADS_WEBHOOK_KEY` | Also accepted for the same call (shared with your other webhooks) |
 
 ## If it doesn't work
 | Message | Fix |
 |---|---|
 | “Google refused the sheet…” | Share the sheet as **Anyone with the link → Viewer** |
-| 401 on the `?key=` call | `key` doesn't match `LEADS_WEBHOOK_KEY` in Vercel |
+| 401 on the `?key=` call | `key` doesn't match `SHEET_SYNC_KEY` (or `LEADS_WEBHOOK_KEY`) in Vercel |
 | Leads don't appear | Click **Sync Google Sheet** and read the toast; see **Lead Sources → last error** |
 | Column renamed in the sheet | Keep `id`, `created_time`, `full_name`, `phone_number`, `email` headers as Meta exports them |

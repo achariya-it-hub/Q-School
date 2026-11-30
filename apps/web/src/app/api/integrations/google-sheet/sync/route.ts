@@ -23,8 +23,10 @@ function allowed(req: Request): boolean {
   if (isAdmin()) return true;
   const url = new URL(req.url);
   const key = url.searchParams.get("key") || req.headers.get("x-api-key") || "";
-  const hook = process.env.LEADS_WEBHOOK_KEY || "";
-  if (hook && key && same(key, hook)) return true;
+  // SHEET_SYNC_KEY is a dedicated key for the sheet's Apps Script; LEADS_WEBHOOK_KEY also works.
+  for (const secret of [process.env.SHEET_SYNC_KEY || "", process.env.LEADS_WEBHOOK_KEY || ""]) {
+    if (secret && key && same(key, secret)) return true;
+  }
   const bearer = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
   const cron = process.env.CRON_SECRET || "";
   return !!(cron && bearer && same(bearer, cron));
