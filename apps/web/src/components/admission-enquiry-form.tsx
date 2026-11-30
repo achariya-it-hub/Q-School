@@ -17,6 +17,7 @@ export function AdmissionEnquiryForm({ id = "enquire" }: { id?: string }) {
   const [status, setStatus] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [error, setError] = useState("");
   const [ageGroup, setAgeGroup] = useState("");
+  const [centre, setCentre] = useState("");
   const [track, setTrack] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -27,6 +28,20 @@ export function AdmissionEnquiryForm({ id = "enquire" }: { id?: string }) {
       if (v) t[k] = v;
     }
     setTrack(t);
+    const onAge = (ev: Event) => {
+      const v = (ev as CustomEvent<string>).detail;
+      if (v) setAgeGroup(v);
+    };
+    const onCentre = (ev: Event) => {
+      const v = (ev as CustomEvent<string>).detail;
+      if (v) setCentre(v);
+    };
+    window.addEventListener("qs:select-age", onAge);
+    window.addEventListener("qs:select-centre", onCentre);
+    return () => {
+      window.removeEventListener("qs:select-age", onAge);
+      window.removeEventListener("qs:select-centre", onCentre);
+    };
   }, []);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -164,7 +179,14 @@ export function AdmissionEnquiryForm({ id = "enquire" }: { id?: string }) {
           <label htmlFor="adm-centre" className="mb-1 block text-xs font-bold text-[#41564f]">
             Preferred centre <span className="text-red-500">*</span>
           </label>
-          <select id="adm-centre" name="centre" required defaultValue="" className={`${field} text-[#41564f]`}>
+          <select
+            id="adm-centre"
+            name="centre"
+            required
+            value={centre}
+            onChange={(e) => setCentre(e.target.value)}
+            className={`${field} ${centre ? "" : "text-[#6b807b]"}`}
+          >
             <option value="" disabled>
               Select active centre
             </option>
