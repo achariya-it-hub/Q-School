@@ -12,7 +12,7 @@ const SLOTS = [
 ] as const;
 
 const field =
-  "w-full rounded-xl border border-[#dce8e4] bg-white px-4 py-3 text-sm text-brand-ink outline-none transition focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/20";
+  "h-[46px] w-full rounded-xl border border-[#dce8e4] bg-white px-4 text-sm text-brand-ink outline-none transition focus:border-brand-teal focus:ring-2 focus:ring-brand-teal/20";
 
 interface ConfirmedBooking {
   regId: string;
@@ -165,16 +165,16 @@ export function QMindsClarityForm({ id = "clarity-call-form" }: { id?: string })
 
   return (
     <form id={id} onSubmit={onSubmit} className="space-y-4 rounded-3xl border border-[#CFE3DD] bg-white p-6 text-brand-ink shadow-2xl sm:p-8">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[#eef3f1] pb-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#eef3f1] pb-4">
         <div>
-          <span className="inline-block rounded-full bg-[#FFF8E1] px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#8A5A00]">
+          <span className="inline-block rounded-full bg-[#FFF8E1] px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#8A5A00]">
             15-Minute Personalised Clarity Call
           </span>
           <h3 className="mt-2 text-xl font-extrabold text-brand-deep sm:text-2xl">Clarity Call Registration</h3>
         </div>
-        <div className="rounded-2xl bg-brand-deep px-4 py-2 text-right text-white">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#2BD6B4]">Registration Fee</p>
-          <p className="text-xl font-black leading-none">₹9</p>
+        <div className="flex flex-col items-center justify-center rounded-2xl bg-brand-deep px-5 py-2.5 text-center text-white shadow-sm">
+          <p className="text-[10px] font-bold uppercase tracking-widest text-[#2BD6B4]">Registration Fee</p>
+          <p className="mt-0.5 text-2xl font-black leading-none">₹9</p>
         </div>
       </div>
 
@@ -187,30 +187,30 @@ export function QMindsClarityForm({ id = "clarity-call-form" }: { id?: string })
       {/* Honeypot */}
       <input name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 opacity-0" />
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3.5 sm:grid-cols-2">
         <div>
-          <label htmlFor="qm-parent" className="mb-1 block text-xs font-bold text-[#41564f]">
+          <label htmlFor="qm-parent" className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[#41564f]">
             Parent / Guardian Name <span className="text-red-500">*</span>
           </label>
           <input id="qm-parent" name="parentName" required maxLength={120} placeholder="Full name" autoComplete="name" className={field} />
         </div>
         <div>
-          <label htmlFor="qm-student" className="mb-1 block text-xs font-bold text-[#41564f]">
+          <label htmlFor="qm-student" className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[#41564f]">
             Student Name <span className="text-red-500">*</span>
           </label>
           <input id="qm-student" name="studentName" required maxLength={120} placeholder="Student's full name" className={field} />
         </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div>
-          <label htmlFor="qm-age" className="mb-1 block text-xs font-bold text-[#41564f]">
+      <div className="grid gap-3.5 sm:grid-cols-12">
+        <div className="sm:col-span-4">
+          <label htmlFor="qm-age" className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[#41564f]">
             Student Age <span className="text-red-500">*</span>
           </label>
           <input id="qm-age" name="studentAge" required type="number" min={5} max={25} placeholder="e.g. 10" className={field} />
         </div>
-        <div>
-          <label htmlFor="qm-phone" className="mb-1 block text-xs font-bold text-[#41564f]">
+        <div className="sm:col-span-8">
+          <label htmlFor="qm-phone" className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[#41564f]">
             Mobile / WhatsApp Number <span className="text-red-500">*</span>
           </label>
           <input
@@ -221,22 +221,23 @@ export function QMindsClarityForm({ id = "clarity-call-form" }: { id?: string })
             inputMode="tel"
             pattern="[0-9+ \-]{10,16}"
             title="Enter a 10-digit mobile number"
-            placeholder="10-digit number"
+            placeholder="10-digit mobile / WhatsApp number"
             autoComplete="tel"
             className={field}
           />
         </div>
-        <div>
-          <label htmlFor="qm-email" className="mb-1 block text-xs font-bold text-[#41564f]">
-            Email Address <span className="text-red-500">*</span>
-          </label>
-          <input id="qm-email" name="email" required type="email" maxLength={160} placeholder="you@example.com" autoComplete="email" className={field} />
-        </div>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div>
+        <label htmlFor="qm-email" className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[#41564f]">
+          Email Address <span className="text-red-500">*</span>
+        </label>
+        <input id="qm-email" name="email" required type="email" maxLength={160} placeholder="you@example.com" autoComplete="email" className={field} />
+      </div>
+
+      <div className="grid gap-3.5 sm:grid-cols-2">
         <div>
-          <label htmlFor="qm-loc" className="mb-1 block text-xs font-bold text-[#41564f]">
+          <label htmlFor="qm-loc" className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[#41564f]">
             Preferred Location <span className="text-red-500">*</span>
           </label>
           <select id="qm-loc" name="location" required defaultValue="" className={`${field} text-[#41564f]`}>
@@ -252,7 +253,7 @@ export function QMindsClarityForm({ id = "clarity-call-form" }: { id?: string })
           </select>
         </div>
         <div>
-          <label htmlFor="qm-date" className="mb-1 block text-xs font-bold text-[#41564f]">
+          <label htmlFor="qm-date" className="mb-1.5 block whitespace-nowrap text-xs font-bold text-[#41564f]">
             Preferred Clarity Call Date <span className="text-red-500">*</span>
           </label>
           <input id="qm-date" name="callDate" required type="date" min={minDate} className={field} />
@@ -260,10 +261,10 @@ export function QMindsClarityForm({ id = "clarity-call-form" }: { id?: string })
       </div>
 
       <div>
-        <span className="mb-1.5 block text-xs font-bold text-[#41564f]">
+        <span className="mb-2 block text-xs font-bold text-[#41564f]">
           Select Your 15-Minute Appointment Slot <span className="text-red-500">*</span>
         </span>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="flex flex-wrap gap-2">
           {SLOTS.map((s) => {
             const on = slot === s;
             return (
@@ -271,7 +272,7 @@ export function QMindsClarityForm({ id = "clarity-call-form" }: { id?: string })
                 key={s}
                 type="button"
                 onClick={() => setSlot(s)}
-                className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                className={`min-w-[165px] flex-1 rounded-xl border px-3 py-2.5 text-center text-xs font-bold transition ${
                   on
                     ? "border-brand-teal bg-brand-deep text-[#2BD6B4] shadow"
                     : "border-[#dce8e4] bg-[#F8FCFB] text-[#41564f] hover:border-brand-teal"
