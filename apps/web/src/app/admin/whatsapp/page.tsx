@@ -285,7 +285,10 @@ function Broadcast({
   );
 
   useEffect(() => {
-    if (aud === "session" && !sessionId) return setPreview(null);
+    if (aud === "session" && !sessionId) {
+      setPreview(null);
+      return;
+    }
     const t = window.setTimeout(async () => {
       const d = await fetch("/api/admin/whatsapp/broadcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ audience, dryRun: true }) }).then((r) => r.json());
       setPreview(d.count !== undefined ? d : null);

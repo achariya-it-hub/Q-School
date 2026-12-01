@@ -11,9 +11,12 @@ export default function AdminError({ error, reset }: { error: Error & { digest?:
     console.error("[console] page crashed:", error);
   }, [error]);
 
+  const stackHead = error?.stack
+    ? `\nStack:\n${error.stack.split("\n").slice(0, 6).join("\n")}`
+    : "";
   const details = `${error?.name || "Error"}: ${error?.message || "Unknown error"}${error?.digest ? ` (ref ${error.digest})` : ""}\nPage: ${
     typeof window !== "undefined" ? window.location.pathname : ""
-  }\nTime: ${new Date().toISOString()}`;
+  }\nTime: ${new Date().toISOString()}${stackHead}`;
 
   return (
     <div className="flex min-h-[70vh] items-center justify-center p-6">

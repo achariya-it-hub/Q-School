@@ -161,7 +161,9 @@ export function WaChat({ phone, name, leadId, onSent }: { phone: string; name: s
   useEffect(() => {
     if (c && !c.windowOpen) setMode("template");
   }, [c?.windowOpen]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [c?.messages.length]);
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [c?.messages.length]);
 
   const sendIt = async () => {
     setErr("");
