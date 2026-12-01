@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
-const NAV: { href: string; label: string; prominent?: boolean }[] = [
+const NAV: { href: string; label: string; prominent?: boolean; highlight?: boolean }[] = [
   { href: "/", label: "Home" },
   { href: "/#programs", label: "Programs" },
   { href: "/neo-sapiens", label: "Neo Sapiens" },
   { href: "/rbiq", label: "RBIQ" },
   { href: "/#centres", label: "Our Centres" },
+  { href: "/q-minds-for-adults", label: "Q-Minds for Adults", highlight: true },
   { href: "/admissions", label: "Admission", prominent: true },
   { href: "/franchisee-partnership", label: "Franchisee Partnership", prominent: true },
 ];
@@ -85,7 +86,7 @@ export function SiteHeader() {
           <img src="/logo.png" alt="Q-School" className={`relative w-auto transition-[height] duration-300 ${scrolled ? "h-8" : "h-9"}`} />
         </Link>
 
-        <nav className="hidden items-center gap-1 lg:gap-1.5 md:flex">
+        <nav className="hidden items-center gap-1 xl:gap-1.5 xl:flex">
           {NAV.map((item) => {
             const on = isActive(item.href);
             return (
@@ -93,12 +94,14 @@ export function SiteHeader() {
                 key={item.href}
                 href={item.href}
                 aria-current={on ? "true" : undefined}
-                className={`nav-tile whitespace-nowrap rounded-xl px-2.5 lg:px-3.5 py-2 text-xs lg:text-sm font-semibold ${
+                className={`nav-tile whitespace-nowrap rounded-xl px-2.5 lg:px-3 py-2 text-xs lg:text-[13px] font-semibold ${
                   on
                     ? "nav-tile-on"
-                    : item.prominent
-                      ? "border border-[#bfe3d9] bg-[#eef8f5] font-bold text-brand-deep hover:border-brand-teal hover:bg-[#dff3ed]"
-                      : "text-[#41564f]"
+                    : item.highlight
+                      ? "border border-[#FFC845]/70 bg-gradient-to-r from-[#FFF8E1] to-[#E8FAF5] font-extrabold text-brand-deep shadow-sm hover:border-[#0E937E] hover:shadow"
+                      : item.prominent
+                        ? "border border-[#bfe3d9] bg-[#eef8f5] font-bold text-brand-deep hover:border-brand-teal hover:bg-[#dff3ed]"
+                        : "text-[#41564f]"
                 }`}
               >
                 {item.label}
@@ -113,7 +116,7 @@ export function SiteHeader() {
         </nav>
 
         <button
-          className="nav-tile rounded-lg p-2 text-brand-deep md:hidden"
+          className="nav-tile rounded-lg p-2 text-brand-deep xl:hidden"
           onClick={() => setOpen((v) => !v)}
           aria-label="Toggle menu"
           aria-expanded={open}
@@ -125,7 +128,7 @@ export function SiteHeader() {
       </div>
 
       {open && (
-        <nav className="border-t border-[#e2ece9] bg-white px-4 py-3 md:hidden">
+        <nav className="border-t border-[#e2ece9] bg-white px-4 py-3 xl:hidden">
           {NAV.map((item) => (
             <Link
               key={item.href}

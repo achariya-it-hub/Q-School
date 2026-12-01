@@ -111,6 +111,11 @@ export function SiteFooter({ stickyCtaSpace = false }: { stickyCtaSpace?: boolea
               </Link>
             </li>
             <li>
+              <Link href="/q-minds-for-adults" className="hover:text-[#FFD875] font-semibold text-[#FFD875] transition">
+                Q-Minds for Adults
+              </Link>
+            </li>
+            <li>
               <Link href="/admissions" className="hover:text-[#2BD6B4] font-semibold transition">
                 Admission
               </Link>
