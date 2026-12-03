@@ -10,6 +10,7 @@ import {
   deleteLead,
   deleteLeads,
   ingestLead,
+  listLeadStages,
   listLeads,
   removeTestLeads,
   updateLead,
@@ -34,8 +35,14 @@ export async function GET() {
   if (!scope) return deny();
   // Pull any new rows from the Instagram-form Google Sheet (throttled, never blocks for more than a few seconds).
   await maybeSyncLeadSheet().catch(() => {});
-  const leads = (await listLeads()).filter((l) => inScope(scope, l));
-  return NextResponse.json({ leads, scope: scope.centreId ?? "all" });
+  const [allLeads, stageData] = await Promise.all([listLeads(), listLeadStages()]);
+  const leads = allLeads.filter((l) => inScope(scope, l));
+  return NextResponse.json({
+    leads,
+    stages: stageData.stages,
+    customStages: stageData.customStages,
+    scope: scope.centreId ?? "all",
+  });
 }
 
 /** Manual lead (walk-in, phone call) or Bulk Lead Upload. */

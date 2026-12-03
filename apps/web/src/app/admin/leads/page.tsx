@@ -45,7 +45,7 @@ interface StageTheme {
   barColor: string;
 }
 
-const STAGE_THEME: Record<Stage, StageTheme> = {
+const STAGE_THEME: Record<string, StageTheme> = {
   Enquiry: {
     name: "Enquiry",
     dotBg: "bg-blue-500",
@@ -132,9 +132,86 @@ const STAGE_THEME: Record<Stage, StageTheme> = {
   },
 };
 
+const CUSTOM_STAGE_PALETTES: Omit<StageTheme, "name">[] = [
+  {
+    dotBg: "bg-indigo-500",
+    badgeBg: "bg-indigo-100",
+    badgeText: "text-indigo-800",
+    colBg: "bg-[#EEF2FF]",
+    colBorder: "border-indigo-200",
+    headerGradient: "from-indigo-600 to-blue-600",
+    headerText: "text-indigo-900",
+    cardBorderLeft: "border-l-indigo-500",
+    barColor: "#6366F1",
+  },
+  {
+    dotBg: "bg-cyan-500",
+    badgeBg: "bg-cyan-100",
+    badgeText: "text-cyan-800",
+    colBg: "bg-[#ECFEFF]",
+    colBorder: "border-cyan-200",
+    headerGradient: "from-cyan-600 to-teal-600",
+    headerText: "text-cyan-900",
+    cardBorderLeft: "border-l-cyan-500",
+    barColor: "#06B6D4",
+  },
+  {
+    dotBg: "bg-fuchsia-500",
+    badgeBg: "bg-fuchsia-100",
+    badgeText: "text-fuchsia-800",
+    colBg: "bg-[#FDF4FF]",
+    colBorder: "border-fuchsia-200",
+    headerGradient: "from-fuchsia-600 to-purple-600",
+    headerText: "text-fuchsia-900",
+    cardBorderLeft: "border-l-fuchsia-500",
+    barColor: "#D946EF",
+  },
+  {
+    dotBg: "bg-orange-500",
+    badgeBg: "bg-orange-100",
+    badgeText: "text-orange-800",
+    colBg: "bg-[#FFF7ED]",
+    colBorder: "border-orange-200",
+    headerGradient: "from-orange-500 to-amber-500",
+    headerText: "text-orange-900",
+    cardBorderLeft: "border-l-orange-500",
+    barColor: "#F97316",
+  },
+  {
+    dotBg: "bg-lime-600",
+    badgeBg: "bg-lime-100",
+    badgeText: "text-lime-800",
+    colBg: "bg-[#F7FEE7]",
+    colBorder: "border-lime-200",
+    headerGradient: "from-lime-600 to-green-600",
+    headerText: "text-lime-900",
+    cardBorderLeft: "border-l-lime-600",
+    barColor: "#65A30D",
+  },
+  {
+    dotBg: "bg-slate-500",
+    badgeBg: "bg-slate-100",
+    badgeText: "text-slate-800",
+    colBg: "bg-[#F8FAFC]",
+    colBorder: "border-slate-200",
+    headerGradient: "from-slate-600 to-gray-600",
+    headerText: "text-slate-900",
+    cardBorderLeft: "border-l-slate-500",
+    barColor: "#64748B",
+  },
+];
+
+function getStageTheme(stage: string): StageTheme {
+  if (STAGE_THEME[stage]) return STAGE_THEME[stage];
+  let hash = 0;
+  for (let i = 0; i < stage.length; i++) hash = (hash * 31 + stage.charCodeAt(i)) >>> 0;
+  const pal = CUSTOM_STAGE_PALETTES[hash % CUSTOM_STAGE_PALETTES.length];
+  return { name: stage, ...pal };
+}
+
 export default function LeadsPage() {
   const { isHead, role } = useAdminRole();
-  const { leads, loading, fresh, clearFresh, patch, create, remove, removeMany, removeTestLeads, clearAll, reload } = useCrmLeads();
+  const { leads, stages, customStages, loading, fresh, clearFresh, patch, create, remove, removeMany, removeTestLeads, clearAll, reload, addStage, removeStage } = useCrmLeads();
   /** Deleting leads is admin-only (the API enforces this too). */
   const canDelete = !isHead && /admin/i.test(role);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -150,6 +227,7 @@ export default function LeadsPage() {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
+  const [stagesModalOpen, setStagesModalOpen] = useState(false);
   const [toast, show] = useToast();
 
   // Telephony 1-Click Calling State
@@ -353,6 +431,9 @@ export default function LeadsPage() {
             )}
           </div>
         )}
+        <Btn variant="ghost" icon="plus" onClick={() => setStagesModalOpen(true)}>
+          Add stage
+        </Btn>
         <Btn icon="plus" onClick={() => setAdding(true)}>
           New lead
         </Btn>
@@ -458,9 +539,15 @@ export default function LeadsPage() {
       {/* ───────────────── 1. KANBAN VIEW ───────────────── */}
       {viewMode === "kanban" && (
         <div className="-mx-4 overflow-x-auto px-4 pb-2 sm:-mx-5 sm:px-5">
-          <div className="grid min-w-[1240px] grid-cols-6 gap-3.5">
-            {STAGES.map((stage) => {
-              const theme = STAGE_THEME[stage];
+          <div
+            className="grid gap-3.5"
+            style={{
+              gridTemplateColumns: `repeat(${stages.length}, minmax(220px, 1fr))`,
+              minWidth: `${Math.max(1240, stages.length * 232)}px`,
+            }}
+          >
+            {stages.map((stage) => {
+              const theme = getStageTheme(stage);
               const col = shown.filter((l) => l.stage === stage);
               const val = col.reduce((a, l) => a + l.value, 0);
 
@@ -576,7 +663,7 @@ export default function LeadsPage() {
               </thead>
               <tbody className="divide-y divide-[#F0F4F3]">
                 {shown.map((l) => {
-                  const theme = STAGE_THEME[l.stage] ?? STAGE_THEME.Enquiry;
+                  const theme = getStageTheme(l.stage);
                   return (
                     <tr key={l.id} className={`hover:bg-[#F9FBFB] transition ${selected.has(l.id) ? "bg-rose-50/50" : ""}`}>
                       {canDelete && (
@@ -616,7 +703,7 @@ export default function LeadsPage() {
                           }}
                           className={`rounded-lg px-2.5 py-1 text-[11px] font-bold border ${theme.colBorder} ${theme.badgeBg} ${theme.badgeText} outline-none cursor-pointer`}
                         >
-                          {STAGES.map((s) => (
+                          {stages.map((s) => (
                             <option key={s} value={s}>
                               {s}
                             </option>
@@ -680,10 +767,10 @@ export default function LeadsPage() {
             <p className="text-xs text-[#6b807b] mb-6">Stage conversion rates and drop-off analytics across all active leads.</p>
 
             <div className="space-y-4 max-w-4xl mx-auto">
-              {STAGES.map((stage, idx) => {
-                const theme = STAGE_THEME[stage];
+              {stages.map((stage, idx) => {
+                const theme = getStageTheme(stage);
                 const stageLeads = shown.filter((l) => l.stage === stage);
-                const prevStageCount = idx === 0 ? shown.length : shown.filter((l) => l.stage === STAGES[idx - 1]).length;
+                const prevStageCount = idx === 0 ? shown.length : shown.filter((l) => l.stage === stages[idx - 1]).length;
                 const conversionPct = idx === 0 ? 100 : prevStageCount > 0 ? Math.round((stageLeads.length / prevStageCount) * 100) : 0;
                 const totalVal = stageLeads.reduce((a, l) => a + l.value, 0);
                 const widthPct = Math.max(25, 100 - idx * 12);
@@ -734,8 +821,8 @@ export default function LeadsPage() {
       {/* ───────────────── 4. LIST VIEW ───────────────── */}
       {viewMode === "list" && (
         <div className="space-y-4">
-          {STAGES.map((stage) => {
-            const theme = STAGE_THEME[stage];
+          {stages.map((stage) => {
+            const theme = getStageTheme(stage);
             const col = shown.filter((l) => l.stage === stage);
             const val = col.reduce((a, l) => a + l.value, 0);
 
@@ -804,7 +891,9 @@ export default function LeadsPage() {
         {lead && (
           <LeadDetail
             lead={lead}
+            stages={stages}
             onPatch={(p) => patch(lead.id, p)}
+            onAddStage={addStage}
             onToast={show}
             onCall={initiateCall}
             onDelete={canDelete ? () => handleDeleteLead(lead) : undefined}
@@ -860,6 +949,17 @@ export default function LeadsPage() {
           show(summary);
           await reload();
         }}
+      />
+
+      <ManageStagesModal
+        open={stagesModalOpen}
+        onClose={() => setStagesModalOpen(false)}
+        stages={stages}
+        customStages={customStages}
+        leads={leads}
+        onAddStage={addStage}
+        onRemoveStage={removeStage}
+        onToast={show}
       />
 
       <Toast msg={toast} />
@@ -1299,13 +1399,17 @@ function BmitScheduleModal({
 
 function LeadDetail({
   lead,
+  stages,
   onPatch,
+  onAddStage,
   onToast,
   onCall,
   onDelete,
 }: {
   lead: CrmLead;
+  stages: Stage[];
   onPatch: (p: { stage?: Stage; owner?: string; value?: number; activity?: string; extra?: Record<string, any> }) => void;
+  onAddStage: (name: string) => Promise<{ ok: boolean; stage?: string; error?: string }>;
   onToast: (m: string) => void;
   onCall: (l: { id: string; name: string; phone: string }, channelOverride?: string) => void;
   onDelete?: () => void;
@@ -1313,6 +1417,30 @@ function LeadDetail({
   const [selectedRoute, setSelectedRoute] = useState("auto");
   const [note, setNote] = useState("");
   const [bmitModalOpen, setBmitModalOpen] = useState(false);
+  const [addingStage, setAddingStage] = useState(false);
+  const [newStageName, setNewStageName] = useState("");
+  const [savingStage, setSavingStage] = useState(false);
+  const [stageErr, setStageErr] = useState("");
+
+  const handleQuickAddStage = async () => {
+    const trimmed = newStageName.trim();
+    if (!trimmed) {
+      setStageErr("Enter a stage name");
+      return;
+    }
+    setSavingStage(true);
+    setStageErr("");
+    const res = await onAddStage(trimmed);
+    setSavingStage(false);
+    if (!res.ok || !res.stage) {
+      setStageErr(res.error || "Could not add stage");
+      return;
+    }
+    setNewStageName("");
+    setAddingStage(false);
+    onPatch({ stage: res.stage });
+    onToast(`Added stage "${res.stage}" and moved ${lead.name}`);
+  };
 
   const act = (what: string) => {
     onPatch({ activity: what });
@@ -1525,7 +1653,22 @@ function LeadDetail({
 
       <WaChat phone={lead.phone} name={lead.name} leadId={lead.id} onSent={onToast} />
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Stage">
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <span className="text-[12px] font-semibold text-[#41564f]">Stage</span>
+            <button
+              type="button"
+              onClick={() => {
+                setAddingStage((v) => !v);
+                setStageErr("");
+              }}
+              className="inline-flex items-center gap-1 rounded-md bg-[#E9F6F2] px-2 py-0.5 text-[11px] font-bold text-brand-deep hover:bg-brand-teal hover:text-white transition"
+              title="Add a new lead stage"
+            >
+              <Icon name="plus" size={11} />
+              {addingStage ? "Close" : "Add stage"}
+            </button>
+          </div>
           <select
             className={inputCls}
             value={lead.stage}
@@ -1538,11 +1681,13 @@ function LeadDetail({
               }
             }}
           >
-            {STAGES.map((s) => (
-              <option key={s}>{s}</option>
+            {[...stages, ...(stages.includes(lead.stage) ? [] : [lead.stage])].map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
             ))}
           </select>
-        </Field>
+        </div>
         <Field label="Owner">
           <select className={inputCls} value={lead.owner} onChange={(e) => (onPatch({ owner: e.target.value }), onToast(`Reassigned to ${e.target.value}`))}>
             {[...AGENTS, ...(AGENTS.includes(lead.owner) ? [] : [lead.owner])].map((a) => (
@@ -1551,6 +1696,40 @@ function LeadDetail({
           </select>
         </Field>
       </div>
+      {addingStage && (
+        <div className="rounded-xl border border-[#BFE6DC] bg-[#F4FBF9] p-3 space-y-2">
+          <p className="text-[11.5px] font-bold text-brand-deep">New Lead Stage</p>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              maxLength={40}
+              value={newStageName}
+              onChange={(e) => {
+                setNewStageName(e.target.value);
+                setStageErr("");
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void handleQuickAddStage();
+                }
+              }}
+              placeholder="e.g. Follow-up, Hot Lead, Trial Booked…"
+              className="h-9 flex-1 rounded-lg border border-[#D0DFDB] bg-white px-3 text-[12.5px] text-brand-ink outline-none focus:border-brand-teal"
+              autoFocus
+            />
+            <button
+              type="button"
+              disabled={savingStage || !newStageName.trim()}
+              onClick={() => void handleQuickAddStage()}
+              className="inline-flex h-9 items-center gap-1 rounded-lg bg-brand-deep px-3 text-[12px] font-bold text-white hover:opacity-90 disabled:opacity-50"
+            >
+              {savingStage ? "Adding…" : "Add"}
+            </button>
+          </div>
+          {stageErr && <p className="text-[11px] font-semibold text-rose-600">{stageErr}</p>}
+        </div>
+      )}
       <div>
         <p className="mb-2 text-[12px] font-semibold text-[#41564f]">Activity</p>
         <ol className="relative space-y-3 border-l border-[#D7E6E1] pl-4">
@@ -1602,6 +1781,139 @@ function LeadDetail({
         onClear={isBmitScheduled ? handleClearBmit : undefined}
       />
     </div>
+  );
+}
+
+function ManageStagesModal({
+  open,
+  onClose,
+  stages,
+  customStages,
+  leads,
+  onAddStage,
+  onRemoveStage,
+  onToast,
+}: {
+  open: boolean;
+  onClose: () => void;
+  stages: Stage[];
+  customStages: string[];
+  leads: CrmLead[];
+  onAddStage: (name: string) => Promise<{ ok: boolean; stage?: string; error?: string }>;
+  onRemoveStage: (name: string) => Promise<{ ok: boolean; error?: string }>;
+  onToast: (m: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const [err, setErr] = useState("");
+
+  const customSet = new Set(customStages);
+
+  const handleAdd = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = name.trim();
+    if (!trimmed) {
+      setErr("Please enter a stage name");
+      return;
+    }
+    setBusy(true);
+    setErr("");
+    const res = await onAddStage(trimmed);
+    setBusy(false);
+    if (!res.ok) {
+      setErr(res.error || "Could not add stage");
+      return;
+    }
+    setName("");
+    onToast(`Lead stage "${res.stage}" added`);
+  };
+
+  const handleRemove = async (stageName: string) => {
+    setRemoving(stageName);
+    setErr("");
+    const res = await onRemoveStage(stageName);
+    setRemoving(null);
+    if (!res.ok) {
+      setErr(res.error || "Could not remove stage");
+      return;
+    }
+    onToast(`Lead stage "${stageName}" removed`);
+  };
+
+  return (
+    <Modal open={open} title="Lead Stages" onClose={onClose}>
+      <div className="space-y-4">
+        <form onSubmit={handleAdd} className="space-y-2">
+          <Field label="Add a new lead stage">
+            <div className="flex gap-2">
+              <input
+                type="text"
+                maxLength={40}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setErr("");
+                }}
+                placeholder="e.g. Follow-up, Hot Lead, Visit Scheduled…"
+                className={inputCls}
+              />
+              <Btn type="submit" icon="plus" disabled={busy || !name.trim()}>
+                {busy ? "Adding…" : "Add"}
+              </Btn>
+            </div>
+          </Field>
+          {err && <p className="text-[12px] font-semibold text-rose-600">{err}</p>}
+        </form>
+
+        <div>
+          <p className="mb-2 text-[12px] font-semibold text-[#41564f]">Active Pipeline Stages ({stages.length})</p>
+          <ul className="divide-y divide-[#EEF3F1] rounded-xl border border-[#E2ECE9] bg-[#FAFDFC]">
+            {stages.map((s) => {
+              const theme = getStageTheme(s);
+              const count = leads.filter((l) => l.stage === s).length;
+              const isCustom = customSet.has(s);
+              return (
+                <li key={s} className="flex items-center justify-between gap-2 px-3 py-2.5 text-[13px]">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${theme.dotBg}`} />
+                    <span className="truncate font-semibold text-brand-ink">{s}</span>
+                    <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-bold ${isCustom ? "bg-teal-50 text-teal-800 border border-teal-200" : "bg-[#EEF3F1] text-[#5C716C]"}`}>
+                      {isCustom ? "Custom" : "Default"}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[11.5px] text-[#6b807b]">
+                      {count} lead{count === 1 ? "" : "s"}
+                    </span>
+                    {isCustom && (
+                      <button
+                        type="button"
+                        disabled={removing === s}
+                        onClick={() => void handleRemove(s)}
+                        className="rounded-lg p-1 text-rose-600 hover:bg-rose-50 disabled:opacity-40 transition"
+                        title={count > 0 ? "Move leads out of this stage before removing" : `Remove "${s}"`}
+                      >
+                        <Icon name="trash" size={14} />
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+          <p className="mt-2 text-[11px] text-[#7B8E89]">
+            Custom stages appear immediately in the Stage dropdown, Kanban board, Table, Funnel, and List views for all team members.
+          </p>
+        </div>
+
+        <div className="flex justify-end pt-1">
+          <Btn variant="ghost" onClick={onClose}>
+            Done
+          </Btn>
+        </div>
+      </div>
+    </Modal>
   );
 }
 

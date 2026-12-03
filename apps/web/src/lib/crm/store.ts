@@ -88,6 +88,8 @@ interface State {
   metaSyncedUntil?: number; // unix seconds
   /** Ids of deleted leads (last 500), so a stale local copy is never re-synced back. */
   deleted?: string[];
+  /** Additional user-created pipeline stages persisted across all devices. */
+  customStages?: string[];
 }
 
 /* ───────── file helpers (serialised to avoid interleaved writes) ───────── */
@@ -384,7 +386,8 @@ export async function ingestLead(input: IncomingLead): Promise<{ result: "create
         if (input.isTest) dup.isTest = true;
         // An admission form for a parent who is already a lead moves that lead forward to Application
         // (never to Admitted: that happens only on payment) and links the new student record.
-        const behind = STAGES.indexOf(dup.stage) < STAGES.indexOf("Application") || dup.stage === "Dropped";
+        const builtInIdx = (STAGES as readonly string[]).indexOf(dup.stage);
+        const behind = (builtInIdx >= 0 && builtInIdx < STAGES.indexOf("Application")) || dup.stage === "Dropped";
         if (input.stage === "Application" && behind) {
           dup.timeline.push({ when, what: `Moved to Application (admission form submitted, was ${dup.stage})` });
           dup.stage = "Application";
@@ -421,7 +424,7 @@ export async function ingestLead(input: IncomingLead): Promise<{ result: "create
       source,
       sourceKey: input.sourceKey,
       // A new lead never starts as Admitted: that needs a recorded payment. Forms arrive as Application.
-      stage: input.stage && STAGES.includes(input.stage) ? (input.stage === "Admitted" ? "Application" : input.stage) : "Enquiry",
+      stage: input.stage && isKnownStage(input.stage, st) ? (input.stage === "Admitted" ? "Application" : input.stage) : "Enquiry",
       owner,
       value: typeof input.value === "number" ? input.value : 0,
       location,
@@ -480,8 +483,9 @@ export async function updateLead(
     const l = leads.find((x) => x.id === id);
     if (!l) return null;
     const when = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    const st = await readState();
     let stageChange: { from: string; to: string } | null = null;
-    if (patch.stage && STAGES.includes(patch.stage) && patch.stage !== l.stage) {
+    if (patch.stage && isKnownStage(patch.stage, st) && patch.stage !== l.stage) {
       stageChange = { from: l.stage, to: patch.stage };
       l.stage = patch.stage;
       l.timeline.push({ when, what: `Moved to ${patch.stage}` });
@@ -595,7 +599,7 @@ export async function bulkIngestLeads(
         dup.lastActivity = "Just now";
         if (input.owner && AGENTS.includes(input.owner)) dup.owner = input.owner;
         if (typeof input.value === "number" && input.value > 0) dup.value = input.value;
-        if (input.stage && STAGES.includes(input.stage)) dup.stage = input.stage;
+        if (input.stage && isKnownStage(input.stage, st)) dup.stage = input.stage;
         const dupCid = clip(input.centreId, 32) || resolveCentreId(input.location);
         if (dupCid && !leadCentreId(dup)) {
           dup.centreId = dupCid;
@@ -611,7 +615,7 @@ export async function bulkIngestLeads(
             : AGENTS[st.rr % AGENTS.length];
 
         const stage: Stage =
-          input.stage && STAGES.includes(input.stage) ? input.stage : "Enquiry";
+          input.stage && isKnownStage(input.stage, st) ? input.stage : "Enquiry";
 
         const centreId = clip(input.centreId, 32) || resolveCentreId(input.location) || undefined;
         const location = centreId ? centreName(centreId) : clip(input.location, 120) || undefined;
@@ -750,14 +754,108 @@ export async function removeTestLeads(): Promise<{ removed: number; remaining: n
 export async function clearAllLeads(): Promise<{ removed: number }> {
   return serial(async () => {
     const existing = await readLeads();
+    const prev = await readState();
     await writeJson(LEADS_FILE, []);
     await writeJson(LOG_FILE, []);
-    await writeJson(STATE_FILE, { rr: 0, counts: {}, last: {} });
+    await writeJson(STATE_FILE, { rr: 0, counts: {}, last: {}, ...(prev.customStages?.length ? { customStages: prev.customStages } : {}) });
     if (isDbConfigured()) {
       await clearDbLeads();
     }
     await tombstone(existing.map((l) => l.id));
     return { removed: existing.length };
+  });
+}
+
+/* ───────── custom lead stages ───────── */
+
+function cleanStageName(raw: string): string {
+  return String(raw ?? "").replace(/\s+/g, " ").trim().slice(0, 40);
+}
+
+function getCustomStages(st: State): string[] {
+  const seen = new Set<string>((STAGES as readonly string[]).map((s) => s.toLowerCase()));
+  const out: string[] = [];
+  for (const raw of st.customStages ?? []) {
+    const name = cleanStageName(raw);
+    if (!name) continue;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(name);
+  }
+  return out;
+}
+
+function mergeStages(st: State): Stage[] {
+  const custom = getCustomStages(st);
+  if (!custom.length) return [...STAGES];
+  const base = [...STAGES];
+  const droppedIdx = base.indexOf("Dropped");
+  if (droppedIdx >= 0) {
+    return [...base.slice(0, droppedIdx), ...custom, ...base.slice(droppedIdx)];
+  }
+  return [...base, ...custom];
+}
+
+function isKnownStage(stage: string, st: State): boolean {
+  const target = cleanStageName(stage);
+  if (!target) return false;
+  if ((STAGES as readonly string[]).includes(target)) return true;
+  return getCustomStages(st).includes(target);
+}
+
+export async function listLeadStages(): Promise<{ stages: Stage[]; customStages: string[]; builtIn: readonly string[] }> {
+  const st = await readState();
+  const customStages = getCustomStages(st);
+  return { stages: mergeStages(st), customStages, builtIn: STAGES };
+}
+
+export async function addCustomLeadStage(rawName: string): Promise<{ ok: boolean; error?: string; stage?: string; stages: Stage[]; customStages: string[] }> {
+  return serial(async () => {
+    const name = cleanStageName(rawName);
+    const st = await readState();
+    const existingCustom = getCustomStages(st);
+    if (!name || name.length < 2) {
+      return { ok: false, error: "Stage name must be at least 2 characters", stages: mergeStages(st), customStages: existingCustom };
+    }
+    const allLower = new Set<string>([...STAGES, ...existingCustom].map((s) => s.toLowerCase()));
+    if (allLower.has(name.toLowerCase())) {
+      return { ok: false, error: `Stage "${name}" already exists`, stages: mergeStages(st), customStages: existingCustom };
+    }
+    if (existingCustom.length >= 20) {
+      return { ok: false, error: "Maximum of 20 custom stages reached", stages: mergeStages(st), customStages: existingCustom };
+    }
+    st.customStages = [...existingCustom, name];
+    await writeJson(STATE_FILE, st);
+    return { ok: true, stage: name, stages: mergeStages(st), customStages: st.customStages };
+  });
+}
+
+export async function removeCustomLeadStage(rawName: string): Promise<{ ok: boolean; error?: string; stages: Stage[]; customStages: string[] }> {
+  return serial(async () => {
+    const name = cleanStageName(rawName);
+    const st = await readState();
+    const existingCustom = getCustomStages(st);
+    if ((STAGES as readonly string[]).some((s) => s.toLowerCase() === name.toLowerCase())) {
+      return { ok: false, error: "Built-in stages cannot be deleted", stages: mergeStages(st), customStages: existingCustom };
+    }
+    const target = existingCustom.find((s) => s.toLowerCase() === name.toLowerCase());
+    if (!target) {
+      return { ok: false, error: "Stage not found", stages: mergeStages(st), customStages: existingCustom };
+    }
+    const leads = await readLeads();
+    const inUse = leads.filter((l) => l.stage === target).length;
+    if (inUse > 0) {
+      return {
+        ok: false,
+        error: `Cannot delete "${target}" while ${inUse} lead${inUse > 1 ? "s are" : " is"} in this stage. Move them first.`,
+        stages: mergeStages(st),
+        customStages: existingCustom,
+      };
+    }
+    st.customStages = existingCustom.filter((s) => s !== target);
+    await writeJson(STATE_FILE, st);
+    return { ok: true, stages: mergeStages(st), customStages: st.customStages };
   });
 }
 

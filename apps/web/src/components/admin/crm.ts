@@ -16,6 +16,7 @@ export interface CrmLead extends PipelineLead {
 }
 
 const CRM_CACHE_KEY = "qs_crm_leads_cache_v3";
+const CRM_STAGES_CACHE_KEY = "qs_crm_stages_cache_v1";
 const LEGACY_CACHE_KEYS = ["qs_crm_leads_cache", "qs_crm_leads_cache_v2"];
 
 const CLIENT_DEMO_NAMES = new Set([
@@ -61,7 +62,31 @@ function saveCachedLeads(leads: CrmLead[]) {
   } catch {}
 }
 
-const VALID_STAGES = new Set<string>(STAGES);
+function getCachedStages(): { stages: Stage[]; customStages: string[] } {
+  if (typeof window === "undefined") return { stages: [...STAGES], customStages: [] };
+  try {
+    const raw = localStorage.getItem(CRM_STAGES_CACHE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed?.stages) && parsed.stages.length) {
+        return {
+          stages: parsed.stages.filter((s: unknown): s is string => typeof s === "string" && s.trim().length > 0),
+          customStages: Array.isArray(parsed.customStages)
+            ? parsed.customStages.filter((s: unknown): s is string => typeof s === "string" && s.trim().length > 0)
+            : [],
+        };
+      }
+    }
+  } catch {}
+  return { stages: [...STAGES], customStages: [] };
+}
+
+function saveCachedStages(stages: Stage[], customStages: string[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(CRM_STAGES_CACHE_KEY, JSON.stringify({ stages, customStages }));
+  } catch {}
+}
 
 /**
  * Make every lead safe to render: a missing/unknown stage, non-string name/phone, non-numeric value or
@@ -70,7 +95,8 @@ const VALID_STAGES = new Set<string>(STAGES);
  */
 export function normaliseLead(l: any): CrmLead | null {
   if (!l || typeof l !== "object" || !l.id) return null;
-  const stage = l.stage === "Demo" ? "BMIT" : l.stage;
+  const rawStage = typeof l.stage === "string" ? l.stage.trim() : "";
+  const stage = rawStage === "Demo" ? "BMIT" : rawStage;
   return {
     ...l,
     id: String(l.id),
@@ -79,7 +105,7 @@ export function normaliseLead(l: any): CrmLead | null {
     interest: typeof l.interest === "string" ? l.interest : "General enquiry",
     source: typeof l.source === "string" ? l.source : "Other",
     owner: typeof l.owner === "string" ? l.owner : "",
-    stage: (VALID_STAGES.has(stage) ? stage : "Enquiry") as Stage,
+    stage: (stage || "Enquiry") as Stage,
     value: Number.isFinite(Number(l.value)) ? Number(l.value) : 0,
     lastActivity: typeof l.lastActivity === "string" ? l.lastActivity : "",
     createdAt: typeof l.createdAt === "string" ? l.createdAt : new Date().toISOString(),
@@ -93,6 +119,8 @@ const normaliseAll = (arr: unknown): CrmLead[] =>
 
 export function useCrmLeads(pollMs = 20000) {
   const [leads, setLeads] = useState<CrmLead[]>(getCachedLeads);
+  const [stages, setStages] = useState<Stage[]>(() => getCachedStages().stages);
+  const [customStages, setCustomStages] = useState<string[]>(() => getCachedStages().customStages);
   const [loading, setLoading] = useState(true);
   const [fresh, setFresh] = useState<string[]>([]);
   const known = useRef<Set<string> | null>(null);
@@ -116,6 +144,16 @@ export function useCrmLeads(pollMs = 20000) {
         console.warn("[crm] invalid payload from /api/crm/leads", d);
         setLoading(false);
         return;
+      }
+
+      if (Array.isArray(d.stages) && d.stages.length) {
+        const nextStages = d.stages.filter((s: unknown): s is string => typeof s === "string" && s.trim().length > 0);
+        const nextCustom = Array.isArray(d.customStages)
+          ? d.customStages.filter((s: unknown): s is string => typeof s === "string" && s.trim().length > 0)
+          : [];
+        setStages(nextStages);
+        setCustomStages(nextCustom);
+        saveCachedStages(nextStages, nextCustom);
       }
 
       // De-duplicate by id as well (two leads with one id made React keys collide).
@@ -343,8 +381,50 @@ export function useCrmLeads(pollMs = 20000) {
     }
   }, []);
 
+  const addStage = useCallback(async (name: string): Promise<{ ok: boolean; stage?: string; error?: string }> => {
+    try {
+      const r = await fetch("/api/crm/stages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (Array.isArray(d.stages) && d.stages.length) {
+        setStages(d.stages);
+        setCustomStages(Array.isArray(d.customStages) ? d.customStages : []);
+        saveCachedStages(d.stages, Array.isArray(d.customStages) ? d.customStages : []);
+      }
+      if (!r.ok || !d.ok) {
+        return { ok: false, error: d.error || `Could not add stage (HTTP ${r.status})` };
+      }
+      return { ok: true, stage: d.stage };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }, []);
+
+  const removeStage = useCallback(async (name: string): Promise<{ ok: boolean; error?: string }> => {
+    try {
+      const r = await fetch(`/api/crm/stages?name=${encodeURIComponent(name)}`, { method: "DELETE" });
+      const d = await r.json().catch(() => ({}));
+      if (Array.isArray(d.stages) && d.stages.length) {
+        setStages(d.stages);
+        setCustomStages(Array.isArray(d.customStages) ? d.customStages : []);
+        saveCachedStages(d.stages, Array.isArray(d.customStages) ? d.customStages : []);
+      }
+      if (!r.ok || !d.ok) {
+        return { ok: false, error: d.error || `Could not remove stage (HTTP ${r.status})` };
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
+  }, []);
+
   return {
     leads,
+    stages,
+    customStages,
     loading,
     fresh,
     clearFresh: () => setFresh([]),
@@ -355,5 +435,7 @@ export function useCrmLeads(pollMs = 20000) {
     removeMany,
     removeTestLeads,
     clearAll,
+    addStage,
+    removeStage,
   };
 }

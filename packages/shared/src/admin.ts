@@ -68,7 +68,8 @@ export const LEAD_SOURCES: { source: string; value: number }[] = [
  * A lead becomes "Admitted" only when the first fee payment is recorded (see afterPayment in the students store).
  */
 export const STAGES = ["Enquiry", "Contacted", "BMIT", "Negotiation", "Application", "Admitted", "Dropped"] as const;
-export type Stage = (typeof STAGES)[number];
+export type BuiltInStage = (typeof STAGES)[number];
+export type Stage = BuiltInStage | (string & {});
 
 export interface PipelineLead {
   id: string;
