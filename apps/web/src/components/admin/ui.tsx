@@ -188,11 +188,13 @@ export function Drawer({
   title,
   onClose,
   children,
+  wide,
 }: {
   open: boolean;
   title: string;
   onClose: () => void;
   children: React.ReactNode;
+  wide?: boolean;
 }) {
   useEffect(() => {
     if (!open) return;
@@ -207,15 +209,15 @@ export function Drawer({
       <aside
         role="dialog"
         aria-label={title}
-        className="absolute inset-y-0 right-0 flex w-full max-w-[420px] flex-col bg-white shadow-2xl animate-[slideIn_.2s_ease]"
+        className={`absolute inset-y-0 right-0 flex w-full flex-col bg-white shadow-2xl animate-[slideIn_.2s_ease] ${wide ? "max-w-[960px]" : "max-w-[420px]"}`}
       >
-        <div className="flex items-center justify-between border-b border-[#EEF3F1] px-5 py-4">
-          <h3 className="text-[16px] font-semibold text-brand-ink">{title}</h3>
+        <div className={`flex items-center justify-between border-b border-[#EEF3F1] py-4 ${wide ? "px-6" : "px-5"}`}>
+          <h3 className={`font-semibold text-brand-ink ${wide ? "text-[18px]" : "text-[16px]"}`}>{title}</h3>
           <button onClick={onClose} className="rounded-lg p-1.5 text-[#6b807b] hover:bg-[#F1F5F4]" aria-label="Close">
             <Icon name="x" size={18} />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto p-5">{children}</div>
+        <div className={`flex-1 overflow-y-auto ${wide ? "p-6" : "p-5"}`}>{children}</div>
       </aside>
     </div>
   );

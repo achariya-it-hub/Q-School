@@ -27,6 +27,12 @@ export function isRestrictedForCentreHead(href: string): boolean {
   return false;
 }
 
+export function isStrictAdminRole(role?: string | null): boolean {
+  if (!role) return false;
+  const normalized = role.toLowerCase().replace(/[\s_-]+/g, "");
+  return normalized === "superadmin" || normalized === "admin";
+}
+
 export function isCentreHeadRole(role?: string | null): boolean {
   if (!role) return false;
   const normalized = role.toLowerCase().replace(/[\s_-]+/g, "");
@@ -63,6 +69,7 @@ export function useAdminRole() {
     return "Super Admin";
   });
   const [mounted, setMounted] = useState(false);
+  const [verified, setVerified] = useState(false);
 
   useEffect(() => {
     setMounted(true);
@@ -80,6 +87,7 @@ export function useAdminRole() {
       .then((data) => {
         if (data?.role) {
           setRoleState(data.role);
+          setVerified(true);
           try {
             const raw = localStorage.getItem("qschool_admin_session");
             const prev = raw ? JSON.parse(raw) : {};
@@ -94,10 +102,12 @@ export function useAdminRole() {
   }, []);
 
   const isHead = isCentreHeadRole(role);
+  const isAdmin = verified && isStrictAdminRole(role);
 
   return {
     role,
     isHead,
+    isAdmin,
     mounted,
   };
 }

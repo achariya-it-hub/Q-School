@@ -210,10 +210,10 @@ function getStageTheme(stage: string): StageTheme {
 }
 
 export default function LeadsPage() {
-  const { isHead, role } = useAdminRole();
+  const { isHead, isAdmin } = useAdminRole();
   const { leads, stages, customStages, loading, fresh, clearFresh, patch, create, remove, removeMany, removeTestLeads, clearAll, reload, addStage, removeStage } = useCrmLeads();
-  /** Deleting leads is admin-only (the API enforces this too). */
-  const canDelete = !isHead && /admin/i.test(role);
+  /** Deleting leads and outbound telephony route settings are strictly admin-only (the API enforces delete too). */
+  const canDelete = isAdmin;
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [manageOpen, setManageOpen] = useState(false);
   const [q, setQ] = useState("");
@@ -887,11 +887,12 @@ export default function LeadsPage() {
       )}
 
       {/* Detail Drawer & Modals */}
-      <Drawer open={!!lead} title={lead ? lead.name : ""} onClose={() => setOpen(null)}>
+      <Drawer open={!!lead} title={lead ? lead.name : ""} onClose={() => setOpen(null)} wide>
         {lead && (
           <LeadDetail
             lead={lead}
             stages={stages}
+            isAdmin={isAdmin}
             onPatch={(p) => patch(lead.id, p)}
             onAddStage={addStage}
             onToast={show}
@@ -1400,6 +1401,7 @@ function BmitScheduleModal({
 function LeadDetail({
   lead,
   stages,
+  isAdmin,
   onPatch,
   onAddStage,
   onToast,
@@ -1408,6 +1410,7 @@ function LeadDetail({
 }: {
   lead: CrmLead;
   stages: Stage[];
+  isAdmin: boolean;
   onPatch: (p: { stage?: Stage; owner?: string; value?: number; activity?: string; extra?: Record<string, any> }) => void;
   onAddStage: (name: string) => Promise<{ ok: boolean; stage?: string; error?: string }>;
   onToast: (m: string) => void;
@@ -1578,187 +1581,201 @@ function LeadDetail({
         </div>
       ) : null}
 
-      <dl className="grid grid-cols-2 gap-3">
-        {[
-          ["Phone", lead.phone || "—"],
-          ["Email", lead.email || "—"],
-          ["Location / Branch", lead.location || "—"],
-          ["Source", lead.source || "Walk-in"],
-          ["Interested in", lead.interest || "General enquiry"],
-          ["Campaign", lead.campaign || "—"],
-          ["Form", lead.formName || "—"],
-          ...extraEntries,
-          ["Lead ID", lead.id],
-        ].map(([k, v]) => (
-          <div key={k} className="min-w-0">
-            <dt className="text-[11px] capitalize text-[#7B8E89]">{k}</dt>
-            <dd className="break-words font-medium text-brand-ink">{v}</dd>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left column: Lead Information, Stage/Owner & Quick Actions */}
+        <div className="space-y-4 lg:col-span-7">
+          <div className="rounded-2xl border border-[#E2ECE9] bg-[#FAFDFC] p-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+              {[
+                ["Phone", lead.phone || "—"],
+                ["Email", lead.email || "—"],
+                ["Location / Branch", lead.location || "—"],
+                ["Source", lead.source || "Walk-in"],
+                ["Interested in", lead.interest || "General enquiry"],
+                ["Campaign", lead.campaign || "—"],
+                ["Form", lead.formName || "—"],
+                ...extraEntries,
+                ["Lead ID", lead.id],
+              ].map(([k, v]) => (
+                <div key={k} className="min-w-0">
+                  <dt className="text-[11px] font-medium capitalize text-[#7B8E89]">{k}</dt>
+                  <dd className="break-words text-[13px] font-medium text-brand-ink">{v}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
-        ))}
-      </dl>
 
-      {/* 1-Click Call with Failover & Channel Selector */}
-      <div className="rounded-2xl border border-[#D9E6E2] bg-[#F7FAF9] p-3 space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[11.5px] font-bold text-[#41564f] flex items-center gap-1.5">
-            <Icon name="phone" size={13} className="text-[#0E937E]" /> Outbound Route:
-          </span>
-          <select
-            value={selectedRoute}
-            onChange={(e) => setSelectedRoute(e.target.value)}
-            className="rounded-lg border border-[#D0DFDB] bg-white px-2 py-1 text-[11px] font-semibold text-brand-ink focus:border-[#0E937E] focus:outline-none cursor-pointer"
-          >
-            <option value="auto">⚡ Auto Failover (SIP ➔ Android ➔ Dongle)</option>
-            <option value="sip">Option 1: Cloud SIP Trunk (Primary)</option>
-            <option value="android_gateway">Option 2: Android Phone Gateway (Wi-Fi SIM)</option>
-            <option value="usb_dongle">Option 4: 4G USB Dongle Modem</option>
-          </select>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              onCall(lead, selectedRoute === "auto" ? undefined : selectedRoute);
-              act(`1-Click Call originated to ${lead.name} via ${selectedRoute === "auto" ? "Auto-Failover" : selectedRoute}`);
-            }}
-            className="col-span-1 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-brand-teal bg-[#E9F6F2] text-[12.5px] font-bold text-[#054038] hover:bg-brand-teal hover:text-white transition shadow-sm"
-          >
-            <Icon name="phone" size={15} /> 1-Click Call 📞
-          </button>
-          <a
-            href={`https://wa.me/${wa}`}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => act("WhatsApp chat opened")}
-            className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#D9E6E2] bg-white text-[12.5px] font-semibold text-brand-deep hover:border-brand-teal transition"
-          >
-            <Icon name="message" size={15} /> WhatsApp
-          </a>
-          <button
-            type="button"
-            onClick={() => setBmitModalOpen(true)}
-            className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border text-[12.5px] font-bold transition shadow-sm ${
-              isBmitScheduled
-                ? "border-purple-600 bg-purple-600 text-white hover:bg-purple-700"
-                : "border-purple-200 bg-purple-50 text-purple-800 hover:bg-purple-100"
-            }`}
-            title="Schedule or select BMIT assessment test date"
-          >
-            <Icon name="calendar" size={15} />
-            <span>{isBmitScheduled ? "BMIT 📅" : "BMIT"}</span>
-          </button>
-        </div>
-      </div>
-
-      <WaChat phone={lead.phone} name={lead.name} leadId={lead.id} onSent={onToast} />
-      <div className="grid grid-cols-2 gap-3">
-        <div>
-          <div className="mb-1.5 flex items-center justify-between gap-2">
-            <span className="text-[12px] font-semibold text-[#41564f]">Stage</span>
-            <button
-              type="button"
-              onClick={() => {
-                setAddingStage((v) => !v);
-                setStageErr("");
-              }}
-              className="inline-flex items-center gap-1 rounded-md bg-[#E9F6F2] px-2 py-0.5 text-[11px] font-bold text-brand-deep hover:bg-brand-teal hover:text-white transition"
-              title="Add a new lead stage"
-            >
-              <Icon name="plus" size={11} />
-              {addingStage ? "Close" : "Add stage"}
-            </button>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-[12px] font-semibold text-[#41564f]">Stage</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingStage((v) => !v);
+                    setStageErr("");
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md bg-[#E9F6F2] px-2 py-0.5 text-[11px] font-bold text-brand-deep hover:bg-brand-teal hover:text-white transition"
+                  title="Add a new lead stage"
+                >
+                  <Icon name="plus" size={11} />
+                  {addingStage ? "Close" : "Add stage"}
+                </button>
+              </div>
+              <select
+                className={inputCls}
+                value={lead.stage}
+                onChange={(e) => {
+                  const nextStage = e.target.value as Stage;
+                  onPatch({ stage: nextStage });
+                  onToast(stageToast(lead, nextStage));
+                  if (nextStage === "BMIT" && !lead.extra?.["BMIT Test Date"]) {
+                    setBmitModalOpen(true);
+                  }
+                }}
+              >
+                {[...stages, ...(stages.includes(lead.stage) ? [] : [lead.stage])].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Field label="Owner">
+              <select className={inputCls} value={lead.owner} onChange={(e) => (onPatch({ owner: e.target.value }), onToast(`Reassigned to ${e.target.value}`))}>
+                {[...AGENTS, ...(AGENTS.includes(lead.owner) ? [] : [lead.owner])].map((a) => (
+                  <option key={a}>{a}</option>
+                ))}
+              </select>
+            </Field>
           </div>
-          <select
-            className={inputCls}
-            value={lead.stage}
-            onChange={(e) => {
-              const nextStage = e.target.value as Stage;
-              onPatch({ stage: nextStage });
-              onToast(stageToast(lead, nextStage));
-              if (nextStage === "BMIT" && !lead.extra?.["BMIT Test Date"]) {
-                setBmitModalOpen(true);
-              }
-            }}
-          >
-            {[...stages, ...(stages.includes(lead.stage) ? [] : [lead.stage])].map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
-        <Field label="Owner">
-          <select className={inputCls} value={lead.owner} onChange={(e) => (onPatch({ owner: e.target.value }), onToast(`Reassigned to ${e.target.value}`))}>
-            {[...AGENTS, ...(AGENTS.includes(lead.owner) ? [] : [lead.owner])].map((a) => (
-              <option key={a}>{a}</option>
-            ))}
-          </select>
-        </Field>
-      </div>
-      {addingStage && (
-        <div className="rounded-xl border border-[#BFE6DC] bg-[#F4FBF9] p-3 space-y-2">
-          <p className="text-[11.5px] font-bold text-brand-deep">New Lead Stage</p>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              maxLength={40}
-              value={newStageName}
-              onChange={(e) => {
-                setNewStageName(e.target.value);
-                setStageErr("");
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void handleQuickAddStage();
-                }
-              }}
-              placeholder="e.g. Follow-up, Hot Lead, Trial Booked…"
-              className="h-9 flex-1 rounded-lg border border-[#D0DFDB] bg-white px-3 text-[12.5px] text-brand-ink outline-none focus:border-brand-teal"
-              autoFocus
-            />
-            <button
-              type="button"
-              disabled={savingStage || !newStageName.trim()}
-              onClick={() => void handleQuickAddStage()}
-              className="inline-flex h-9 items-center gap-1 rounded-lg bg-brand-deep px-3 text-[12px] font-bold text-white hover:opacity-90 disabled:opacity-50"
-            >
-              {savingStage ? "Adding…" : "Add"}
-            </button>
-          </div>
-          {stageErr && <p className="text-[11px] font-semibold text-rose-600">{stageErr}</p>}
-        </div>
-      )}
-      <div>
-        <p className="mb-2 text-[12px] font-semibold text-[#41564f]">Activity</p>
-        <ol className="relative space-y-3 border-l border-[#D7E6E1] pl-4">
-          {[...timeline].reverse().map((t, i) => (
-            <li key={i} className="relative">
-              <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-teal" />
-              <p className="text-brand-ink">{t?.what || "Activity updated"}</p>
-              <p className="text-[11px] text-[#7B8E89]">{t?.when || "Recently"}</p>
-            </li>
-          ))}
-          {timeline.length === 0 && (
-            <li className="relative">
-              <p className="text-[11.5px] text-[#7B8E89]">No activity recorded yet.</p>
-            </li>
+          {addingStage && (
+            <div className="rounded-xl border border-[#BFE6DC] bg-[#F4FBF9] p-3 space-y-2">
+              <p className="text-[11.5px] font-bold text-brand-deep">New Lead Stage</p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  maxLength={40}
+                  value={newStageName}
+                  onChange={(e) => {
+                    setNewStageName(e.target.value);
+                    setStageErr("");
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleQuickAddStage();
+                    }
+                  }}
+                  placeholder="e.g. Follow-up, Hot Lead, Trial Booked…"
+                  className="h-9 flex-1 rounded-lg border border-[#D0DFDB] bg-white px-3 text-[12.5px] text-brand-ink outline-none focus:border-brand-teal"
+                  autoFocus
+                />
+                <button
+                  type="button"
+                  disabled={savingStage || !newStageName.trim()}
+                  onClick={() => void handleQuickAddStage()}
+                  className="inline-flex h-9 items-center gap-1 rounded-lg bg-brand-deep px-3 text-[12px] font-bold text-white hover:opacity-90 disabled:opacity-50"
+                >
+                  {savingStage ? "Adding…" : "Add"}
+                </button>
+              </div>
+              {stageErr && <p className="text-[11px] font-semibold text-rose-600">{stageErr}</p>}
+            </div>
           )}
-        </ol>
+
+          {/* 1-Click Call with Failover & Channel Selector (Outbound Route selector is admin-only) */}
+          <div className="rounded-2xl border border-[#D9E6E2] bg-[#F7FAF9] p-3.5 space-y-3">
+            {isAdmin && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11.5px] font-bold text-[#41564f] flex items-center gap-1.5 shrink-0">
+                  <Icon name="phone" size={13} className="text-[#0E937E]" /> Outbound Route:
+                </span>
+                <select
+                  value={selectedRoute}
+                  onChange={(e) => setSelectedRoute(e.target.value)}
+                  className="min-w-0 flex-1 max-w-full rounded-lg border border-[#D0DFDB] bg-white px-2.5 py-1.5 text-[11.5px] font-semibold text-brand-ink focus:border-[#0E937E] focus:outline-none cursor-pointer"
+                >
+                  <option value="auto">⚡ Auto Failover (SIP ➔ Android ➔ Dongle)</option>
+                  <option value="sip">Option 1: Cloud SIP Trunk (Primary)</option>
+                  <option value="android_gateway">Option 2: Android Phone Gateway (Wi-Fi SIM)</option>
+                  <option value="usb_dongle">Option 4: 4G USB Dongle Modem</option>
+                </select>
+              </div>
+            )}
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  const route = isAdmin && selectedRoute !== "auto" ? selectedRoute : undefined;
+                  onCall(lead, route);
+                  act(`1-Click Call originated to ${lead.name} via ${route ?? "Auto-Failover"}`);
+                }}
+                className="col-span-1 inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-brand-teal bg-[#E9F6F2] px-2 text-[12.5px] font-bold text-[#054038] hover:bg-brand-teal hover:text-white transition shadow-sm"
+              >
+                <Icon name="phone" size={15} /> 1-Click Call
+              </button>
+              <a
+                href={`https://wa.me/${wa}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => act("WhatsApp chat opened")}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#D9E6E2] bg-white text-[12.5px] font-semibold text-brand-deep hover:border-brand-teal transition"
+              >
+                <Icon name="message" size={15} /> WhatsApp
+              </a>
+              <button
+                type="button"
+                onClick={() => setBmitModalOpen(true)}
+                className={`inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border text-[12.5px] font-bold transition shadow-sm ${
+                  isBmitScheduled
+                    ? "border-purple-600 bg-purple-600 text-white hover:bg-purple-700"
+                    : "border-purple-200 bg-purple-50 text-purple-800 hover:bg-purple-100"
+                }`}
+                title="Schedule or select BMIT assessment test date"
+              >
+                <Icon name="calendar" size={15} />
+                <span>{isBmitScheduled ? "BMIT 📅" : "BMIT"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right column: WhatsApp Chat, Activity Timeline & Notes */}
+        <div className="space-y-4 lg:col-span-5">
+          <WaChat phone={lead.phone} name={lead.name} leadId={lead.id} onSent={onToast} />
+          <div>
+            <p className="mb-2 text-[12px] font-semibold text-[#41564f]">Activity</p>
+            <ol className="relative max-h-[260px] space-y-3 overflow-y-auto border-l border-[#D7E6E1] pl-4 pr-1">
+              {[...timeline].reverse().map((t, i) => (
+                <li key={i} className="relative">
+                  <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-brand-teal" />
+                  <p className="text-brand-ink">{t?.what || "Activity updated"}</p>
+                  <p className="text-[11px] text-[#7B8E89]">{t?.when || "Recently"}</p>
+                </li>
+              ))}
+              {timeline.length === 0 && (
+                <li className="relative">
+                  <p className="text-[11.5px] text-[#7B8E89]">No activity recorded yet.</p>
+                </li>
+              )}
+            </ol>
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!note.trim()) return;
+              act(`Note: ${note.trim()}`);
+              setNote("");
+            }}
+            className="flex gap-2"
+          >
+            <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note…" />
+            <Btn type="submit">Add</Btn>
+          </form>
+        </div>
       </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!note.trim()) return;
-          act(`Note: ${note.trim()}`);
-          setNote("");
-        }}
-        className="flex gap-2"
-      >
-        <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note…" />
-        <Btn type="submit">Add</Btn>
-      </form>
 
       {onDelete && (
         <div className="border-t border-[#E6EEEB] pt-3 flex justify-end">
