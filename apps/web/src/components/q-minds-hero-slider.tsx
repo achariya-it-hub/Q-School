@@ -105,9 +105,17 @@ export function QMindsHeroSlider() {
                 isCurrent && motionOk ? "scale-105" : "scale-100"
               }`}
             />
-            {/* Editorial Deep-Emerald Gradient Vignette for crisp text legibility */}
-            <div className="absolute inset-0 bg-gradient-to-r from-[#021B17]/92 via-[#032922]/75 to-[#021B17]/40" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#021B17]/90 via-transparent to-[#021B17]/45" />
+            {/* Deep Overlay Shadows for Effortless Text Readability */}
+            <div className="absolute inset-0 bg-[#011310]/45" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#011411]/95 via-[#02201B]/82 to-[#021B17]/35" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#011411]/95 via-[#021B17]/30 to-[#011411]/55" />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(ellipse 70% 75% at 24% 50%, rgba(1, 20, 17, 0.72) 0%, rgba(1, 20, 17, 0.25) 60%, rgba(1, 20, 17, 0.1) 100%)",
+              }}
+            />
           </div>
         );
       })}
@@ -120,16 +128,16 @@ export function QMindsHeroSlider() {
             {active.eyebrow}
           </span>
 
-          <h1 className="mt-5 text-3xl font-black uppercase leading-[1.08] tracking-tight text-white drop-shadow-sm sm:text-5xl lg:text-[58px]">
+          <h1 className="mt-5 text-3xl font-black uppercase leading-[1.08] tracking-tight text-white [text-shadow:0_4px_24px_rgba(0,0,0,0.65)] sm:text-5xl lg:text-[58px]">
             {active.headline}{" "}
             <span className="block text-[#2BD6B4] sm:inline">{active.highlight}</span>
           </h1>
 
-          <p className="mt-5 text-lg font-semibold text-[#E2F7F2] sm:text-xl">
+          <p className="mt-5 text-lg font-semibold text-[#EAFBF7] [text-shadow:0_2px_14px_rgba(0,0,0,0.7)] sm:text-xl">
             {active.subline}
           </p>
 
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/85 sm:text-base">
+          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-white/95 [text-shadow:0_2px_12px_rgba(0,0,0,0.7)] sm:text-base">
             {active.body}
           </p>
 
