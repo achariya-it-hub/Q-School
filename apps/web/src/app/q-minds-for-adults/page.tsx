@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Icon, type IconName } from "@/components/icons";
 import { QMindsClarityForm } from "@/components/q-minds-clarity-form";
+import { QMindsFaqSection } from "@/components/q-minds-faq";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { QuantumAtomOrbital, QuantumWaveStream } from "@/components/ui/quantum-effects";
@@ -115,12 +116,12 @@ const TRAINER_VOICES = [
 
 const WORKSHOP_TABLE = [
   { label: "Dates", value: "23 & 24 January 2027" },
-  { label: "Participants", value: "Adults" },
+  { label: "Participants", value: "Parents" },
   { label: "Duration", value: "2 Days" },
   { label: "Venue", value: "Adyar, Chennai" },
   { label: "Follow-up", value: "12 Weeks" },
   { label: "Format", value: "Online / Offline" },
-  { label: "Batch Capacity", value: "20 Participants" },
+  { label: "Batch Capacity", value: "20 Adults" },
   { label: "Language", value: "To be confirmed" },
   { label: "Workshop Timings", value: "To be confirmed" },
 ];
@@ -131,49 +132,6 @@ const CLARITY_INCLUDES = [
   "Workshop information.",
   "Learning approach.",
   "Enrolment guidance.",
-];
-
-const FAQS = [
-  {
-    q: "1. What is Q-Minds for Adults?",
-    a: "An experiential learning programme by Q-School exploring focus, sensory awareness, observation and creative thinking.",
-  },
-  {
-    q: "2. Who can participate?",
-    a: "The programme is designed for adults.",
-  },
-  {
-    q: "3. Where is the workshop conducted?",
-    a: "At our Adyar campus, Chennai.",
-  },
-  {
-    q: "4. When is the workshop?",
-    a: "23 & 24 January 2027.",
-  },
-  {
-    q: "5. What is the programme duration?",
-    a: "Two days of physical workshop followed by 12 weeks of online or offline classes.",
-  },
-  {
-    q: "6. What is included in the programme?",
-    a: "Guided activities involving focus, concentration, sensory awareness, observation, imagination and visualisation.",
-  },
-  {
-    q: "7. What is the ₹9 registration fee?",
-    a: "It is exclusively for booking a personalised 15-minute clarity call.",
-  },
-  {
-    q: "8. Is ₹9 the workshop fee?",
-    a: "No. It is only the clarity-call registration fee.",
-  },
-  {
-    q: "9. How many participants can join?",
-    a: "The January batch has a capacity of 20 participants.",
-  },
-  {
-    q: "10. How do I register?",
-    a: "Complete the registration form, select your appointment slot and pay ₹9 to book your clarity call.",
-  },
 ];
 
 export default function QMindsForAdultsPage() {
@@ -676,38 +634,7 @@ export default function QMindsForAdultsPage() {
         </section>
 
         {/* SECTION 12 – FREQUENTLY ASKED QUESTIONS */}
-        <section id="faq" className="container-qs py-16">
-          <div className="mx-auto max-w-4xl">
-            <div className="text-center">
-              <span className="inline-block rounded-full bg-brand-teal100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-brand-deep">
-                Frequently Asked Questions
-              </span>
-              <h2 className="mt-3 text-2xl font-black uppercase tracking-tight text-brand-deep sm:text-4xl">
-                Everything You Need to Know
-              </h2>
-            </div>
-
-            <div className="mt-8 space-y-3">
-              {FAQS.map((item, idx) => (
-                <details
-                  key={item.q}
-                  open={idx === 0}
-                  className="group rounded-2xl border border-[#CFE3DD] bg-white px-5 py-4 shadow-2xs transition open:border-brand-teal open:shadow-sm"
-                >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 text-sm font-extrabold text-brand-deep sm:text-[15px]">
-                    <span>{item.q}</span>
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#EEF7F4] text-brand-teal transition-transform group-open:rotate-180">
-                      <Icon name="chevDown" size={15} />
-                    </span>
-                  </summary>
-                  <p className="mt-3 border-t border-[#EEF3F1] pt-3 text-sm leading-relaxed text-[#3a524c]">
-                    {item.a}
-                  </p>
-                </details>
-              ))}
-            </div>
-          </div>
-        </section>
+        <QMindsFaqSection />
 
         {/* FINAL CTA */}
         <section className="bg-gradient-to-r from-[#021B17] via-[#054038] to-[#085A4E] py-16 text-white">
