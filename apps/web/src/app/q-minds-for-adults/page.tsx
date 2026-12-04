@@ -2,9 +2,10 @@ import type { Metadata } from "next";
 import { Icon, type IconName } from "@/components/icons";
 import { QMindsClarityForm } from "@/components/q-minds-clarity-form";
 import { QMindsFaqSection } from "@/components/q-minds-faq";
+import { QMindsHeroSlider } from "@/components/q-minds-hero-slider";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { QuantumAtomOrbital, QuantumWaveStream } from "@/components/ui/quantum-effects";
+import { QuantumWaveStream } from "@/components/ui/quantum-effects";
 
 export const metadata: Metadata = {
   title: "Q-Minds for Adults | Q-School — What If Your Mind Can Do More Than You Think?",
@@ -140,72 +141,8 @@ export default function QMindsForAdultsPage() {
       <SiteHeader />
 
       <main className="bg-[#f4faf8] pb-24 md:pb-0">
-        {/* SECTION 01 – HERO SECTION */}
-        <section className="relative overflow-hidden bg-gradient-to-br from-[#021B17] via-[#054038] to-[#085A4E] py-16 text-white lg:py-24">
-          <QuantumWaveStream theme="dark" className="opacity-70" />
-          <QuantumAtomOrbital theme="dark" size={480} className="pointer-events-none absolute -right-28 -top-28 opacity-35" />
-          <div className="pointer-events-none absolute -left-24 bottom-0 h-80 w-80 rounded-full bg-[#FFC845]/15 blur-3xl" aria-hidden />
-
-          <div className="container-qs relative z-10 grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#FFD875]/45 bg-[#FFC845]/15 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-[#FFD875]">
-                <span className="h-2 w-2 rounded-full bg-[#FFD875] animate-pulse" />
-                Q-MINDS FOR ADULTS
-              </span>
-              <h1 className="mt-5 text-3xl font-black uppercase leading-tight tracking-tight sm:text-5xl lg:text-[50px]">
-                WHAT IF YOUR MIND CAN DO <span className="text-[#2BD6B4]">MORE THAN YOU THINK?</span>
-              </h1>
-              <p className="mt-5 text-lg font-semibold text-[#E2F7F2] sm:text-xl">
-                Explore Your Potential. Expand Your Thinking. Discover New Possibilities.
-              </p>
-              <p className="mt-3 max-w-2xl text-base leading-relaxed text-white/85">
-                An experiential learning programme exploring focus, sensory awareness, observation, imagination and creative thinking.
-              </p>
-
-              <div className="mt-8 flex flex-wrap items-center gap-4">
-                <a
-                  href="#introducing"
-                  className="btn-3d btn-3d-mint inline-flex items-center gap-2 rounded-xl px-7 py-4 text-sm font-extrabold uppercase tracking-wide text-brand-deep"
-                >
-                  EXPLORE Q-MINDS
-                  <Icon name="arrowRight" size={16} />
-                </a>
-                <a
-                  href="#clarity-call"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/35 bg-white/10 px-7 py-4 text-sm font-extrabold uppercase tracking-wide text-white backdrop-blur transition hover:bg-white/20"
-                >
-                  BOOK YOUR CLARITY CALL @ ₹9
-                </a>
-              </div>
-            </div>
-
-            {/* Hero Visual Card */}
-            <div className="lg:col-span-5">
-              <div className="relative overflow-hidden rounded-[28px] border border-white/20 bg-white/[0.06] p-3 shadow-2xl backdrop-blur-md">
-                <div className="relative aspect-[4/3.4] overflow-hidden rounded-[20px]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/images/rbiq/rbiq-hero.jpg"
-                    alt="Adult participating in a guided blindfold experiential activity at Q-Minds"
-                    className="h-full w-full object-cover"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#021B17]/90 via-[#021B17]/30 to-transparent" />
-                  <div className="absolute left-3.5 top-3.5 inline-flex items-center gap-1.5 rounded-full border border-[#2BD6B4]/40 bg-[#021B17]/80 px-3 py-1 text-[11px] font-bold text-[#2BD6B4] backdrop-blur">
-                    <Icon name="eye" size={13} /> Guided Blindfold Activity
-                  </div>
-                  <div className="absolute inset-x-3.5 bottom-3.5 rounded-2xl border border-white/15 bg-[#03241E]/85 p-4 backdrop-blur-xl">
-                    <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#FFD875]">
-                      January 2027 Batch · Adyar, Chennai
-                    </p>
-                    <p className="mt-1 text-sm font-semibold text-white">
-                      2 Days Physical Workshop + 12 Weeks Follow-up · 20 Adults Only
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* SECTION 01 – FULLSCREEN HERO SLIDER */}
+        <QMindsHeroSlider />
 
         {/* SECTION 02 – INTRODUCING Q-MINDS */}
         <section id="introducing" className="container-qs py-16">
@@ -260,8 +197,8 @@ export default function QMindsForAdultsPage() {
                   <div className="relative aspect-[16/9]">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/images/rbiq/clairaudience.jpg"
-                      alt="Guided blindfold sensory activity experience"
+                      src="/images/q-minds/adult-sensory-experience.jpg"
+                      alt="Adults participating in a guided blindfold sensory awareness workshop"
                       className="h-full w-full object-cover opacity-90"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#021B17]/85 via-transparent to-transparent" />
@@ -281,8 +218,8 @@ export default function QMindsForAdultsPage() {
                 <div className="overflow-hidden rounded-2xl border border-[#CFE3DD] bg-white shadow-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/images/rbiq/parallel-processing.jpg"
-                    alt="Focus and concentration activity"
+                    src="/images/q-minds/adult-focus-concentration.jpg"
+                    alt="Adult engaged in a focus and concentration workshop activity"
                     className="aspect-[4/3] w-full object-cover"
                   />
                   <p className="px-3.5 py-2.5 text-xs font-bold text-brand-deep">Focus &amp; Concentration</p>
@@ -290,8 +227,8 @@ export default function QMindsForAdultsPage() {
                 <div className="overflow-hidden rounded-2xl border border-[#CFE3DD] bg-white shadow-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/images/programs/quantum-vision.jpg"
-                    alt="Observation and perception practice"
+                    src="/images/q-minds/adult-observation-perception.jpg"
+                    alt="Adults exploring observation and perception in a Q-Minds workshop"
                     className="aspect-[4/3] w-full object-cover"
                   />
                   <p className="px-3.5 py-2.5 text-xs font-bold text-brand-deep">Observation &amp; Perception</p>
