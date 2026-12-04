@@ -10,12 +10,20 @@ import { recordAuditLog } from "@/lib/audit/store";
 
 const FILE = dataFile("q-minds-clarity-calls.json");
 
+export const FORENOON_SLOTS = [
+  "10:30–10:45 AM IST",
+  "11:30–11:45 AM IST",
+  "12:30–12:45 PM IST",
+] as const;
+
+export const AFTERNOON_SLOTS = [
+  "2:30–2:45 PM IST",
+  "3:30–3:45 PM IST",
+] as const;
+
 export const CLARITY_SLOTS = [
-  "10:00 AM – 10:15 AM",
-  "11:30 AM – 11:45 AM",
-  "02:30 PM – 02:45 PM",
-  "04:30 PM – 04:45 PM",
-  "06:30 PM – 06:45 PM",
+  ...FORENOON_SLOTS,
+  ...AFTERNOON_SLOTS,
 ] as const;
 
 export interface ClarityCallBooking {
@@ -87,17 +95,21 @@ export async function createClarityBooking(input: {
   const txnid = `QMCALL_${suffix}_${Date.now().toString().slice(-6)}`;
 
   // Ingest into CRM immediately so the team can follow up even if payment is dropped.
+  const displayName =
+    input.studentName && input.studentName !== input.parentName
+      ? `${input.studentName} (Parent: ${input.parentName})`
+      : input.parentName;
   const ingested = await ingestLead({
     sourceKey: "website",
-    source: "Q-Minds Clarity Call",
-    name: `${input.studentName} (Parent: ${input.parentName})`,
+    source: "Q-Minds for Adults Clarity Call",
+    name: displayName,
     phone: input.phone,
     email: input.email,
-    interest: "Q-Minds for Adults / Jan 2027 Workshop Clarity Call",
+    interest: "Q-Minds for Adults — Jan 2027 Workshop (Adyar, Chennai)",
     location: input.location,
     centreId: input.centreId,
-    formName: "Q-Minds ₹9 Clarity Call",
-    message: `Clarity Call requested for ${input.callDate} (${input.slot}) · Reg ID: ${regId} · Payment pending (₹9)`,
+    formName: "Q-Minds for Adults ₹9 Clarity Call",
+    message: `Clarity Call requested for ${input.callDate} (${input.slot}) · Age: ${input.studentAge} · Reg ID: ${regId} · Payment pending (₹9)`,
     extra: {
       "Registration ID": regId,
       "Student Name": input.studentName,

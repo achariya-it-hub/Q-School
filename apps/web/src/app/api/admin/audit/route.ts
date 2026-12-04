@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserEmail, isAdmin } from "@/lib/crm/auth";
-import { getAuditLogs, recordAuditLog, type AuditAction } from "@/lib/audit/store";
+import { getAuditLogs, getUserActivityMonitor, recordAuditLog, type AuditAction } from "@/lib/audit/store";
 
 export const dynamic = "force-dynamic";
 
@@ -11,17 +11,25 @@ export async function GET(req: Request) {
 
   try {
     const { searchParams } = new URL(req.url);
+    const view = searchParams.get("view") || undefined;
     const module = searchParams.get("module") || undefined;
     const action = searchParams.get("action") || undefined;
+    const user = searchParams.get("user") || undefined;
     const search = searchParams.get("search") || undefined;
     const limit = Number(searchParams.get("limit")) || 50;
     const offset = Number(searchParams.get("offset")) || 0;
     const startDate = searchParams.get("startDate") || undefined;
     const endDate = searchParams.get("endDate") || undefined;
 
+    if (view === "users") {
+      const monitor = await getUserActivityMonitor();
+      return NextResponse.json({ ok: true, ...monitor });
+    }
+
     const result = await getAuditLogs({
       module,
       action,
+      user,
       search,
       limit,
       offset,

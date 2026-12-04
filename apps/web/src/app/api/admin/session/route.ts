@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
 import { existsSync, readFileSync } from "fs";
 import path from "path";
-import { COOKIE, checkCredentials, demoLoginAllowed, isAdmin, isWeakPassword, productionLoginProblem, sign } from "@/lib/crm/auth";
+import { COOKIE, checkCredentials, demoLoginAllowed, getCurrentUserEmail, isAdmin, isWeakPassword, productionLoginProblem, sign } from "@/lib/crm/auth";
 import { clientIp, loginBlocked, loginFailed, loginSucceeded } from "@/lib/rate-limit";
 import { dataFile } from "@/lib/data-dir";
 import { DEFAULT_USERS } from "@/lib/default-users";
 import { findDbUserByEmail } from "@/lib/db";
+import { recordAuditLog } from "@/lib/audit/store";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,20 @@ export async function POST(req: Request) {
     } catch {}
   }
 
+  await recordAuditLog({
+    action: "LOGIN",
+    module: "Authentication",
+    entityId: user.email,
+    entityName: user.name,
+    summary: `${user.name} (${user.role}) signed in to Console`,
+    performedBy: user.email,
+    ipAddress: ip,
+    details: {
+      role: user.role,
+      userAgent: req.headers.get("user-agent") || "",
+    },
+  }).catch(() => {});
+
   const res = NextResponse.json({ ok: true, user });
   res.cookies.set(COOKIE, sign(cleanEmail), {
     httpOnly: true,
@@ -76,7 +91,19 @@ export async function POST(req: Request) {
   return res;
 }
 
-export async function DELETE() {
+export async function DELETE(req: Request) {
+  const email = getCurrentUserEmail();
+  if (email && email !== "Admin") {
+    await recordAuditLog({
+      action: "LOGOUT",
+      module: "Authentication",
+      entityId: email,
+      entityName: email,
+      summary: `${email} signed out of Console`,
+      performedBy: email,
+      ipAddress: clientIp(req),
+    }).catch(() => {});
+  }
   const res = NextResponse.json({ ok: true });
   res.cookies.set(COOKIE, "", { path: "/", maxAge: 0 });
   return res;

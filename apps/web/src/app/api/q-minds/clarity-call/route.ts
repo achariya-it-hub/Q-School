@@ -22,9 +22,12 @@ export async function GET(req: Request) {
     ok: true,
     booking: {
       regId: b.regId,
+      fullName: b.parentName,
       parentName: b.parentName,
       studentName: b.studentName,
+      age: b.studentAge,
       studentAge: b.studentAge,
+      phone: b.phone,
       location: b.location,
       callDate: b.callDate,
       slot: b.slot,
@@ -51,22 +54,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Too many attempts. Please wait a minute and try again." }, { status: 429 });
   }
 
-  const parentName = text(body.parentName, 120);
-  const studentName = text(body.studentName, 120);
-  const studentAge = text(body.studentAge, 40);
+  const fullName = text(body.fullName || body.parentName, 120);
+  const studentName = text(body.studentName || fullName, 120);
+  const age = text(body.age || body.studentAge, 40);
   const phone = text(body.phone, 20);
   const email = text(body.email, 160).toLowerCase();
-  const locationRaw = text(body.location, 120);
+  const locationRaw = text(body.location, 120) || "Adyar, Chennai";
   const callDate = text(body.callDate, 20);
   const slot = text(body.slot, 60);
   const consent = body.consent === true;
 
-  if (!parentName) return NextResponse.json({ error: "Parent / Guardian Name is required" }, { status: 400 });
-  if (!studentName) return NextResponse.json({ error: "Student Name is required" }, { status: 400 });
-  if (!studentAge) return NextResponse.json({ error: "Student Age is required" }, { status: 400 });
+  if (!fullName) return NextResponse.json({ error: "Full Name is required" }, { status: 400 });
+  if (!age) return NextResponse.json({ error: "Age is required" }, { status: 400 });
   if (phone.replace(/\D/g, "").length < 10) return NextResponse.json({ error: "Enter a valid 10-digit Mobile / WhatsApp Number" }, { status: 400 });
   if (!email || !/^\S+@\S+\.\S+$/.test(email)) return NextResponse.json({ error: "Enter a valid Email Address" }, { status: 400 });
-  if (!locationRaw) return NextResponse.json({ error: "Preferred Location is required" }, { status: 400 });
   if (!/^\d{4}-\d{2}-\d{2}$/.test(callDate)) return NextResponse.json({ error: "Select a Preferred Clarity Call Date" }, { status: 400 });
   if (!slot || !(CLARITY_SLOTS as readonly string[]).includes(slot)) {
     return NextResponse.json({ error: "Select one of the 15-minute appointment slots" }, { status: 400 });
@@ -88,13 +89,13 @@ export async function POST(req: Request) {
   }
 
   const booking = await createClarityBooking({
-    parentName,
+    parentName: fullName,
     studentName,
-    studentAge,
+    studentAge: age,
     phone,
     email,
     location,
-    centreId: matchedCentre?.id,
+    centreId: matchedCentre?.id ?? "ad",
     callDate,
     slot,
     utm,
@@ -108,8 +109,8 @@ export async function POST(req: Request) {
       const checkout = await initiatePayment({
         txnid: booking.txnid,
         amount: 9,
-        productinfo: "Q-Minds Clarity Call Registration",
-        firstname: parentName,
+        productinfo: "Q-Minds for Adults Clarity Call Registration",
+        firstname: fullName,
         phone,
         email,
         surl: returnUrl,
