@@ -47,6 +47,14 @@ const SOURCE_FILTERS = [
 ];
 
 type ViewMode = "kanban" | "table" | "funnel" | "list";
+type DateRangeFilter = "all" | "today" | "week" | "month" | "custom";
+
+/** YYYY-MM-DD in IST so Today / Week / Month / Custom filters match Indian calendar days. */
+function istDateKey(input: Date | string): string {
+  const d = typeof input === "string" ? new Date(input) : input;
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}
 
 interface StageTheme {
   name: Stage;
@@ -236,6 +244,9 @@ export default function LeadsPage() {
   const [owner, setOwner] = useState("All");
   const [src, setSrc] = useState("all");
   const [locationFilter, setLocationFilter] = useState("All");
+  const [dateFilter, setDateFilter] = useState<DateRangeFilter>("all");
+  const [customFrom, setCustomFrom] = useState("");
+  const [customTo, setCustomTo] = useState("");
   const [showTest, setShowTest] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>("kanban");
   const [drag, setDrag] = useState<string | null>(null);
@@ -315,6 +326,10 @@ export default function LeadsPage() {
     }, 500);
   };
 
+  const todayIst = istDateKey(new Date());
+  const weekStartIst = istDateKey(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000));
+  const monthPrefixIst = todayIst.slice(0, 7);
+
   const shown = leads
     .filter((l) => showTest || !isClientTestLead(l))
     .filter((l) => owner === "All" || l.owner === owner)
@@ -326,6 +341,20 @@ export default function LeadsPage() {
       // Match by branch id, so "Chennai – Adyar" (website form), "Adyar, Chennai" (console) and
       // centreId "ad" (admission form) all land under the same location.
       return cid === locationFilter;
+    })
+    .filter((l) => {
+      if (dateFilter === "all") return true;
+      const day = istDateKey(l.createdAt);
+      if (!day) return false;
+      if (dateFilter === "today") return day === todayIst;
+      if (dateFilter === "week") return day >= weekStartIst && day <= todayIst;
+      if (dateFilter === "month") return day.startsWith(monthPrefixIst);
+      if (dateFilter === "custom") {
+        if (customFrom && day < customFrom) return false;
+        if (customTo && day > customTo) return false;
+        return true;
+      }
+      return true;
     })
     .filter((l) =>
       `${l.name} ${l.phone} ${l.interest} ${l.source} ${l.location ?? ""} ${l.campaign ?? ""}`.toLowerCase().includes(q.toLowerCase())
@@ -510,7 +539,64 @@ export default function LeadsPage() {
             <input type="checkbox" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} />
             Show test leads{testCount ? ` (${testCount})` : ""}
           </label>
-          {hiddenByFilters > 0 && (q || owner !== "All" || src !== "all" || locationFilter !== "All") && (
+          {/* Date Filter: All / Today / Week / Month / Custom Calendar */}
+          <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E2ECE9] bg-[#F7FAF9] p-1">
+            {(
+              [
+                { key: "all", label: "All dates" },
+                { key: "today", label: "Today" },
+                { key: "week", label: "Week" },
+                { key: "month", label: "Month" },
+                { key: "custom", label: "Custom" },
+              ] as { key: DateRangeFilter; label: string }[]
+            ).map((opt) => {
+              const active = dateFilter === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => {
+                    setDateFilter(opt.key);
+                    if (opt.key === "custom") {
+                      if (!customFrom) setCustomFrom(todayIst);
+                      if (!customTo) setCustomTo(todayIst);
+                    }
+                  }}
+                  className={`inline-flex h-8 items-center gap-1 rounded-lg px-2.5 text-[12px] font-semibold transition ${
+                    active
+                      ? "bg-brand-deep text-white shadow-xs"
+                      : "text-[#41564f] hover:bg-white hover:text-brand-deep"
+                  }`}
+                >
+                  {opt.key === "custom" && <Icon name="calendar" size={12} />}
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          {dateFilter === "custom" && (
+            <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-[#BFE6DC] bg-[#F4FBF9] px-2.5 py-1 text-[12px]">
+              <input
+                type="date"
+                value={customFrom}
+                max={customTo || todayIst}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                aria-label="From date"
+                className="h-8 rounded-lg border border-[#D0DFDB] bg-white px-2 text-[12px] font-medium text-brand-ink outline-none focus:border-brand-teal"
+              />
+              <span className="font-semibold text-[#5C716C]">to</span>
+              <input
+                type="date"
+                value={customTo}
+                min={customFrom || undefined}
+                max={todayIst}
+                onChange={(e) => setCustomTo(e.target.value)}
+                aria-label="To date"
+                className="h-8 rounded-lg border border-[#D0DFDB] bg-white px-2 text-[12px] font-medium text-brand-ink outline-none focus:border-brand-teal"
+              />
+            </div>
+          )}
+          {hiddenByFilters > 0 && (q || owner !== "All" || src !== "all" || locationFilter !== "All" || dateFilter !== "all") && (
             <button
               type="button"
               onClick={() => {
@@ -518,6 +604,9 @@ export default function LeadsPage() {
                 setOwner("All");
                 setSrc("all");
                 setLocationFilter("All");
+                setDateFilter("all");
+                setCustomFrom("");
+                setCustomTo("");
               }}
               className="h-10 rounded-xl px-3 text-[12.5px] font-semibold text-brand-teal hover:underline"
             >
@@ -955,6 +1044,7 @@ export default function LeadsPage() {
           setOwner("All");
           setSrc("all");
           setLocationFilter("All");
+          setDateFilter("all");
           setShowTest(true);
           if (r.lead?.id) setOpen(r.lead.id);
           show(
