@@ -21,6 +21,22 @@ function stageToast(l: { name: string; extra?: Record<string, string> }, stage: 
   return `${name} moved to ${stage}`;
 }
 
+/** Format a lead's actual received timestamp in IST (e.g. "04 Dec, 08:10 PM"). */
+function formatLeadReceivedAt(iso?: string, withYear = false): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    ...(withYear ? { year: "numeric" } : {}),
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
 const SOURCE_FILTERS = [
   { key: "all", label: "All sources" },
   { key: "meta", label: "Meta (FB/IG)" },
@@ -676,7 +692,12 @@ export default function LeadsPage() {
                           />
                         </td>
                       )}
-                      <td className="py-3 px-4 font-mono text-[12px] text-[#5C716C]">{l.id}</td>
+                      <td className="py-3 px-4 font-mono text-[12px] text-[#5C716C]">
+                        <div>{l.id}</div>
+                        <div className="font-sans text-[10.5px] text-[#7B8E89]" title={`Received: ${formatLeadReceivedAt(l.createdAt, true)}`}>
+                          {formatLeadReceivedAt(l.createdAt)}
+                        </div>
+                      </td>
                       <td className="py-3 px-4">
                         <p className="font-bold text-brand-ink hover:text-brand-teal cursor-pointer" onClick={() => setOpen(l.id)}>
                           {l.name}
@@ -848,7 +869,9 @@ export default function LeadsPage() {
                           <p className="text-xs font-bold text-brand-ink cursor-pointer hover:text-brand-teal" onClick={() => setOpen(l.id)}>
                             {l.name}
                           </p>
-                          <p className="text-[11px] text-[#6b807b]">{l.location ? `📍 ${l.location} • ` : ""}{l.interest} • {l.phone}</p>
+                          <p className="text-[11px] text-[#6b807b]">
+                            {l.location ? `📍 ${l.location} • ` : ""}{l.interest} • {l.phone} • 🕒 {formatLeadReceivedAt(l.createdAt)}
+                          </p>
                           {l.extra?.["BMIT Test Date"] && (
                             <p className="text-[10.5px] font-bold text-purple-700">
                               📅 BMIT Test: {l.extra["BMIT Test Date Formatted"] || l.extra["BMIT Test Date"]}
@@ -1078,7 +1101,9 @@ function LeadCard({
       </div>
       <div className="mt-2 flex items-center justify-between gap-2 text-[10.5px] text-[#7B8E89] border-t border-gray-100 pt-1.5">
         <span className="truncate font-medium">{l.owner}</span>
-        <span className="shrink-0">{l.lastActivity}</span>
+        <span className="shrink-0 font-medium text-[#5C716C]" title={`Received: ${formatLeadReceivedAt(l.createdAt, true)}`}>
+          {formatLeadReceivedAt(l.createdAt)}
+        </span>
       </div>
     </article>
   );
@@ -1589,6 +1614,7 @@ function LeadDetail({
               {[
                 ["Phone", lead.phone || "—"],
                 ["Email", lead.email || "—"],
+                ["Received", formatLeadReceivedAt(lead.createdAt, true)],
                 ["Location / Branch", lead.location || "—"],
                 ["Source", lead.source || "Walk-in"],
                 ["Interested in", lead.interest || "General enquiry"],
