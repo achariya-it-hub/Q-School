@@ -16,7 +16,7 @@ export interface CrmLead extends PipelineLead {
 }
 
 const CRM_CACHE_KEY = "qs_crm_leads_cache_v3";
-const CRM_STAGES_CACHE_KEY = "qs_crm_stages_cache_v1";
+const CRM_STAGES_CACHE_KEY = "qs_crm_stages_cache_v2";
 const LEGACY_CACHE_KEYS = ["qs_crm_leads_cache", "qs_crm_leads_cache_v2"];
 
 const CLIENT_DEMO_NAMES = new Set([

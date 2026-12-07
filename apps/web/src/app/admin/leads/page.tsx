@@ -48,7 +48,7 @@ const SOURCE_FILTERS = [
 
 type ViewMode = "kanban" | "table" | "funnel" | "list";
 type DateRangeFilter = "all" | "today" | "week" | "month" | "custom";
-type LeadSort = "newest" | "oldest" | "name_asc" | "name_desc" | "location_asc" | "value_desc";
+type LeadSort = "newest" | "oldest" | "stage_asc" | "stage_desc" | "name_asc" | "name_desc" | "location_asc" | "value_desc";
 
 /** YYYY-MM-DD in IST so Today / Week / Month / Custom filters match Indian calendar days. */
 function istDateKey(input: Date | string): string {
@@ -106,6 +106,30 @@ const STAGE_THEME: Record<string, StageTheme> = {
     headerText: "text-purple-900",
     cardBorderLeft: "border-l-purple-500",
     barColor: "#8B5CF6",
+  },
+  "Walk-in Admitted": {
+    name: "Walk-in Admitted",
+    dotBg: "bg-green-600",
+    badgeBg: "bg-green-100",
+    badgeText: "text-green-800",
+    colBg: "bg-[#ECFDF5]",
+    colBorder: "border-green-200",
+    headerGradient: "from-green-600 to-emerald-600",
+    headerText: "text-green-900",
+    cardBorderLeft: "border-l-green-600",
+    barColor: "#16A34A",
+  },
+  "Walk-in Rejected": {
+    name: "Walk-in Rejected",
+    dotBg: "bg-red-500",
+    badgeBg: "bg-red-100",
+    badgeText: "text-red-800",
+    colBg: "bg-[#FEF2F2]",
+    colBorder: "border-red-200",
+    headerGradient: "from-red-600 to-rose-600",
+    headerText: "text-red-900",
+    cardBorderLeft: "border-l-red-500",
+    barColor: "#EF4444",
   },
   Negotiation: {
     name: "Negotiation",
@@ -245,7 +269,15 @@ export default function LeadsPage() {
   const [src, setSrc] = useState("all");
   const [locationFilter, setLocationFilter] = useState("All");
   const [sortBy, setSortBy] = useState<LeadSort>("newest");
+  const [colSortDir, setColSortDir] = useState<Record<string, "desc" | "asc">>({});
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>("all");
+
+  const toggleColSort = (stage: string) => {
+    setColSortDir((prev) => {
+      const current = prev[stage] ?? (sortBy === "oldest" ? "asc" : "desc");
+      return { ...prev, [stage]: current === "desc" ? "asc" : "desc" };
+    });
+  };
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
   const [showTest, setShowTest] = useState(true);
@@ -362,6 +394,13 @@ export default function LeadsPage() {
     .sort((a, b) => {
       if (sortBy === "newest") return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
       if (sortBy === "oldest") return (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0);
+      if (sortBy === "stage_asc" || sortBy === "stage_desc") {
+        const ia = stages.indexOf(a.stage);
+        const ib = stages.indexOf(b.stage);
+        const diff = (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
+        if (diff !== 0) return sortBy === "stage_asc" ? diff : -diff;
+        return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
+      }
       if (sortBy === "name_asc") return (a.name || "").localeCompare(b.name || "");
       if (sortBy === "name_desc") return (b.name || "").localeCompare(a.name || "");
       if (sortBy === "location_asc") return (a.location || "zzz").localeCompare(b.location || "zzz");
@@ -535,12 +574,17 @@ export default function LeadsPage() {
           </select>
           <select
             value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as LeadSort)}
+            onChange={(e) => {
+              setSortBy(e.target.value as LeadSort);
+              setColSortDir({});
+            }}
             className="h-10 rounded-xl border border-[#E2ECE9] bg-[#F7FAF9] px-3 text-[13px] font-medium text-brand-ink outline-none focus:border-brand-teal"
             aria-label="Sort leads"
           >
             <option value="newest">Sort: Newest first</option>
             <option value="oldest">Sort: Oldest first</option>
+            <option value="stage_asc">Sort: Lead Stage (Pipeline order)</option>
+            <option value="stage_desc">Sort: Lead Stage (Reverse)</option>
             <option value="name_asc">Sort: Name (A → Z)</option>
             <option value="name_desc">Sort: Name (Z → A)</option>
             <option value="location_asc">Sort: Centre (A → Z)</option>
@@ -663,7 +707,16 @@ export default function LeadsPage() {
           >
             {stages.map((stage) => {
               const theme = getStageTheme(stage);
-              const col = shown.filter((l) => l.stage === stage);
+              const overrideDir = colSortDir[stage];
+              const effectiveDir = overrideDir ?? (sortBy === "oldest" ? "asc" : "desc");
+              const colBase = shown.filter((l) => l.stage === stage);
+              const col = overrideDir
+                ? [...colBase].sort((a, b) =>
+                    overrideDir === "desc"
+                      ? (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)
+                      : (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)
+                  )
+                : colBase;
               const val = col.reduce((a, l) => a + l.value, 0);
 
               return (
@@ -680,14 +733,33 @@ export default function LeadsPage() {
                   }`}
                   aria-label={`${stage} column`}
                 >
-                  <header className="mb-3 flex items-center justify-between border-b border-black/5 pb-2">
-                    <div className="flex items-center gap-2">
-                      <span className={`h-3 w-3 rounded-full ${theme.dotBg}`} />
-                      <span className={`text-[13.5px] font-extrabold ${theme.headerText}`}>{stage}</span>
+                  <header className="mb-3 flex items-center justify-between gap-1.5 border-b border-black/5 pb-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className={`h-3 w-3 shrink-0 rounded-full ${theme.dotBg}`} />
+                      <span className={`truncate text-[13.5px] font-extrabold ${theme.headerText}`} title={stage}>
+                        {stage}
+                      </span>
                     </div>
-                    <span className={`rounded-full ${theme.badgeBg} ${theme.badgeText} px-2.5 py-0.5 text-[11px] font-black`}>
-                      {col.length}
-                    </span>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => toggleColSort(stage)}
+                        title={
+                          effectiveDir === "desc"
+                            ? `Sorted newest first — click to sort ${stage} oldest first`
+                            : `Sorted oldest first — click to sort ${stage} newest first`
+                        }
+                        aria-label={`Sort ${stage} ${effectiveDir === "desc" ? "oldest first" : "newest first"}`}
+                        className={`flex h-6 w-6 items-center justify-center rounded-lg border border-black/10 bg-white/80 text-[#41564f] transition hover:border-brand-teal hover:bg-white hover:text-brand-deep ${
+                          overrideDir ? "ring-1 ring-brand-teal/40 text-brand-deep" : ""
+                        }`}
+                      >
+                        <Icon name={effectiveDir === "desc" ? "arrowDown" : "arrowUp"} size={12} />
+                      </button>
+                      <span className={`rounded-full ${theme.badgeBg} ${theme.badgeText} px-2.5 py-0.5 text-[11px] font-black`}>
+                        {col.length}
+                      </span>
+                    </div>
                   </header>
 
                   {val > 0 && (
