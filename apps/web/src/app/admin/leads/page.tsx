@@ -279,7 +279,6 @@ export default function LeadsPage() {
   };
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
-  const [showTest, setShowTest] = useState(true);
   const [viewMode, setViewMode] = useState<ViewMode>("kanban");
   const [drag, setDrag] = useState<string | null>(null);
   const [over, setOver] = useState<Stage | null>(null);
@@ -363,7 +362,6 @@ export default function LeadsPage() {
   const monthPrefixIst = todayIst.slice(0, 7);
 
   const shown = leads
-    .filter((l) => showTest || !isClientTestLead(l))
     .filter((l) => src === "all" || l.sourceKey === src)
     .filter((l) => {
       if (locationFilter === "All") return true;
@@ -571,10 +569,6 @@ export default function LeadsPage() {
               </option>
             ))}
           </select>
-          <label className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#E2ECE9] bg-[#F7FAF9] px-3 text-[13px] font-medium text-brand-ink">
-            <input type="checkbox" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} />
-            Show test leads{testCount ? ` (${testCount})` : ""}
-          </label>
           {/* Date Filter: All / Today / Week / Month / Custom Calendar */}
           <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E2ECE9] bg-[#F7FAF9] p-1">
             {(
@@ -1112,7 +1106,6 @@ export default function LeadsPage() {
           setLocationFilter("All");
           setStageFilter("All");
           setDateFilter("all");
-          setShowTest(true);
           if (r.lead?.id) setOpen(r.lead.id);
           show(
             r.result === "duplicate"
