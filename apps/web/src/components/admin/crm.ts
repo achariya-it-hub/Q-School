@@ -187,6 +187,8 @@ export function useCrmLeads(pollMs = 20000) {
               ...serverLead,
               stage: existing.stage,
               owner: existing.owner,
+              centreId: existing.centreId,
+              location: existing.location,
               value: existing.value !== undefined ? existing.value : serverLead.value,
               extra: { ...(serverLead.extra || {}), ...(existing.extra || {}) },
               timeline: (existing.timeline && existing.timeline.length > (serverLead.timeline?.length || 0))
@@ -221,6 +223,8 @@ export function useCrmLeads(pollMs = 20000) {
       p: {
         stage?: Stage;
         owner?: string;
+        centreId?: string;
+        location?: string;
         value?: number;
         activity?: string;
         extra?: Record<string, any>;
@@ -235,6 +239,8 @@ export function useCrmLeads(pollMs = 20000) {
                 ...l,
                 ...(p.stage ? { stage: p.stage } : {}),
                 ...(p.owner ? { owner: p.owner } : {}),
+                ...(p.centreId !== undefined ? { centreId: p.centreId || undefined } : {}),
+                ...(p.location !== undefined ? { location: p.location || undefined } : {}),
                 ...(p.value !== undefined ? { value: p.value } : {}),
                 ...(p.extra ? { extra: { ...(l.extra || {}), ...p.extra } } : {}),
                 ...(p.activity
@@ -421,6 +427,45 @@ export function useCrmLeads(pollMs = 20000) {
     }
   }, []);
 
+  const assignCentreMany = useCallback(
+    async (ids: string[], centreId: string, location: string): Promise<{ ok: boolean; updated?: number; error?: string }> => {
+      if (!ids.length) return { ok: false, error: "No leads selected" };
+      const now = Date.now();
+      const idSet = new Set(ids);
+      setLeads((prev) => {
+        const next = prev.map((l) =>
+          idSet.has(l.id)
+            ? {
+                ...l,
+                centreId: centreId || undefined,
+                location: location || undefined,
+                _clientModifiedAt: now,
+              }
+            : l,
+        );
+        saveCachedLeads(next);
+        return next;
+      });
+      try {
+        const r = await fetch("/api/crm/leads", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids, centreId, location }),
+        });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          await load();
+          return { ok: false, error: d.error || `Could not assign centre (HTTP ${r.status})` };
+        }
+        await load();
+        return { ok: true, updated: d.updated ?? ids.length };
+      } catch (e) {
+        return { ok: false, error: (e as Error).message };
+      }
+    },
+    [load],
+  );
+
   return {
     leads,
     stages,
@@ -437,5 +482,6 @@ export function useCrmLeads(pollMs = 20000) {
     clearAll,
     addStage,
     removeStage,
+    assignCentreMany,
   };
 }

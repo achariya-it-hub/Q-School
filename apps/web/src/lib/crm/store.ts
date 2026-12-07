@@ -478,7 +478,15 @@ export async function ingestLead(input: IncomingLead): Promise<{ result: "create
 
 export async function updateLead(
   id: string,
-  patch: { stage?: Stage; owner?: string; value?: number; activity?: string; extra?: Record<string, any> },
+  patch: {
+    stage?: Stage;
+    owner?: string;
+    centreId?: string;
+    location?: string;
+    value?: number;
+    activity?: string;
+    extra?: Record<string, any>;
+  },
   opts: { paid?: boolean } = {},
 ): Promise<CrmLead | null> {
   return serial(async () => {
@@ -488,6 +496,7 @@ export async function updateLead(
     const when = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
     const st = await readState();
     let stageChange: { from: string; to: string } | null = null;
+    let centreChange: { from: string; to: string } | null = null;
     if (patch.stage && isKnownStage(patch.stage, st) && patch.stage !== l.stage) {
       stageChange = { from: l.stage, to: patch.stage };
       l.stage = patch.stage;
@@ -496,6 +505,20 @@ export async function updateLead(
     if (patch.owner && patch.owner !== l.owner) {
       l.owner = clip(patch.owner, 60);
       l.timeline.push({ when, what: `Reassigned to ${l.owner}` });
+    }
+    if (patch.centreId !== undefined || patch.location !== undefined) {
+      const prevLoc = l.location || "Unassigned";
+      const nextCid = patch.centreId !== undefined ? clip(patch.centreId, 32) : resolveCentreId(patch.location) || "";
+      const nextLoc = nextCid ? centreName(nextCid) : clip(patch.location, 120);
+      if (nextCid !== (l.centreId || "") || nextLoc !== (l.location || "")) {
+        l.centreId = nextCid || undefined;
+        l.location = nextLoc || undefined;
+        centreChange = { from: prevLoc, to: nextLoc || "Online / no centre" };
+        l.timeline.push({
+          when,
+          what: nextLoc ? `Assigned to centre: ${nextLoc}` : "Unassigned from centre (Online / no centre)",
+        });
+      }
     }
     if (typeof patch.value === "number" && patch.value >= 0) l.value = patch.value;
     if (patch.extra && typeof patch.extra === "object") {
@@ -536,12 +559,66 @@ export async function updateLead(
         module: "Leads",
         entityId: l.id,
         entityName: l.name,
-        summary: `Lead ${l.name} moved ${stageChange.from} → ${stageChange.to} (${l.owner})`,
+        summary: `Lead ${l.name} moved ${stageChange.from} → ${stageChange.to}`,
         previousData: { stage: stageChange.from },
-        newData: { stage: stageChange.to, owner: l.owner },
+        newData: { stage: stageChange.to, location: l.location },
+      }).catch(() => {});
+    }
+    if (centreChange) {
+      await recordAuditLog({
+        action: "UPDATE",
+        module: "Leads",
+        entityId: l.id,
+        entityName: l.name,
+        summary: `Lead ${l.name} assigned to ${centreChange.to} (was ${centreChange.from})`,
+        previousData: { location: centreChange.from },
+        newData: { location: centreChange.to, centreId: l.centreId },
       }).catch(() => {});
     }
     return l;
+  });
+}
+
+/** Assign multiple leads to a centre (or clear centre assignment) in one atomic save. */
+export async function assignLeadsCentre(
+  ids: string[],
+  centreId: string,
+  location?: string,
+): Promise<{ updated: number; leads: CrmLead[] }> {
+  return serial(async () => {
+    const idSet = new Set(ids.map((x) => String(x)));
+    if (!idSet.size) return { updated: 0, leads: [] };
+    const leads = await readLeads();
+    const when = new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    const nextCid = clip(centreId, 32);
+    const nextLoc = nextCid ? centreName(nextCid) : clip(location, 120);
+    const touched: CrmLead[] = [];
+
+    for (const l of leads) {
+      if (!idSet.has(l.id)) continue;
+      if (nextCid === (l.centreId || "") && nextLoc === (l.location || "")) continue;
+      l.centreId = nextCid || undefined;
+      l.location = nextLoc || undefined;
+      l.timeline.push({
+        when,
+        what: nextLoc ? `Assigned to centre: ${nextLoc}` : "Unassigned from centre (Online / no centre)",
+      });
+      l.lastActivity = "Just now";
+      touched.push(l);
+    }
+
+    if (touched.length) {
+      await writeJson(LEADS_FILE, leads);
+      if (isDbConfigured()) await saveDbLeadsBulk(touched);
+      await recordAuditLog({
+        action: "UPDATE",
+        module: "Leads",
+        summary: `Assigned ${touched.length} lead${touched.length === 1 ? "" : "s"} to ${nextLoc || "Online / no centre"}`,
+        details: { count: touched.length, centreId: nextCid || null, location: nextLoc || null, ids: touched.map((x) => x.id) },
+      }).catch(() => {});
+    }
+
+    return { updated: touched.length, leads: touched };
   });
 }
 

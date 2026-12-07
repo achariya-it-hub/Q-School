@@ -5,6 +5,7 @@ import { isAdmin } from "@/lib/crm/auth";
 import { maybeSyncLeadSheet } from "@/lib/crm/google-sheet";
 import { getLeadScope, inScope } from "@/lib/crm/scope";
 import {
+  assignLeadsCentre,
   bulkIngestLeads,
   clearAllLeads,
   deleteLead,
@@ -110,19 +111,33 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: true, result: r.result, lead: r.lead });
 }
 
-/** Stage move, reassignment, expected fee, or activity note. */
+/** Stage move, centre assignment (single or bulk), expected fee, or activity note. */
 export async function PATCH(req: Request) {
   const scope = await who();
   if (!scope) return deny();
   const b = await req.json().catch(() => ({}));
+
+  // Bulk centre assignment (admin / unscoped users only)
+  if (Array.isArray(b.ids) && b.ids.length > 0 && (b.centreId !== undefined || b.location !== undefined)) {
+    if (scope.centreId) return forbid("Only an admin can reassign leads between centres");
+    const ids = b.ids.map((x: unknown) => String(x)).filter(Boolean).slice(0, 1000);
+    const res = await assignLeadsCentre(ids, String(b.centreId ?? ""), typeof b.location === "string" ? b.location : undefined);
+    return NextResponse.json({ ok: true, ...res });
+  }
+
   if (!b.id) return NextResponse.json({ error: "id required" }, { status: 400 });
   if (scope.centreId) {
+    if (b.centreId !== undefined || b.location !== undefined) {
+      return forbid("Only an admin can reassign leads between centres");
+    }
     const cur = (await listLeads()).find((l) => l.id === String(b.id));
     if (cur && !inScope(scope, cur)) return forbid();
   }
   const lead = await updateLead(String(b.id), {
     stage: b.stage as Stage | undefined,
     owner: b.owner,
+    centreId: b.centreId !== undefined ? String(b.centreId) : undefined,
+    location: b.location !== undefined ? String(b.location) : undefined,
     value: b.value,
     activity: b.activity,
     extra: b.extra,

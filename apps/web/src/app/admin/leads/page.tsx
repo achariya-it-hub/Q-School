@@ -259,10 +259,12 @@ function getStageTheme(stage: string): StageTheme {
 
 export default function LeadsPage() {
   const { isHead, isAdmin } = useAdminRole();
-  const { leads, stages, customStages, loading, fresh, clearFresh, patch, create, remove, removeMany, removeTestLeads, clearAll, reload, addStage, removeStage } = useCrmLeads();
-  /** Deleting leads and outbound telephony route settings are strictly admin-only (the API enforces delete too). */
+  const { leads, stages, customStages, loading, fresh, clearFresh, patch, create, remove, removeMany, removeTestLeads, clearAll, reload, addStage, removeStage, assignCentreMany } = useCrmLeads();
+  /** Deleting leads, reassigning centres, and outbound telephony route settings are strictly admin-only. */
   const canDelete = isAdmin;
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkCentreId, setBulkCentreId] = useState<string>(ADMISSION_CENTRES[0]?.id ?? "");
+  const [assigningCentre, setAssigningCentre] = useState(false);
   const [manageOpen, setManageOpen] = useState(false);
   const [q, setQ] = useState("");
   const [src, setSrc] = useState("all");
@@ -421,6 +423,25 @@ export default function LeadsPage() {
       else n.add(id);
       return n;
     });
+
+  const assignSelectedCentre = async () => {
+    const ids = selectedShown.map((l) => l.id);
+    if (!ids.length) return;
+    const centre = ADMISSION_CENTRES.find((c) => c.id === bulkCentreId);
+    const cid = centre ? centre.id : "";
+    const loc = centre ? centre.name : "";
+    setAssigningCentre(true);
+    const r = await assignCentreMany(ids, cid, loc);
+    setAssigningCentre(false);
+    if (r.ok) {
+      setSelected(new Set());
+      show(
+        `Assigned ${r.updated ?? ids.length} lead${(r.updated ?? ids.length) === 1 ? "" : "s"} to ${loc || "Online / no centre"}`
+      );
+    } else {
+      show(r.error || "Could not assign centre");
+    }
+  };
 
   const deleteSelected = async () => {
     const ids = selectedShown.map((l) => l.id);
@@ -786,11 +807,35 @@ export default function LeadsPage() {
       {viewMode === "table" && (
         <div className="rounded-2xl border border-[#E2ECE9] bg-white overflow-hidden shadow-sm">
           {canDelete && selectedShown.length > 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-100 bg-rose-50 px-4 py-2.5">
-              <span className="text-[12.5px] font-bold text-rose-800">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#CFE3DD] bg-[#F2FAF7] px-4 py-2.5">
+              <span className="text-[12.5px] font-bold text-brand-deep">
                 {selectedShown.length} lead{selectedShown.length > 1 ? "s" : ""} selected
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <select
+                    value={bulkCentreId}
+                    onChange={(e) => setBulkCentreId(e.target.value)}
+                    aria-label="Select centre to assign"
+                    className="h-8 rounded-lg border border-[#CFE3DD] bg-white px-2.5 text-[12px] font-semibold text-brand-ink outline-none focus:border-brand-teal"
+                  >
+                    {ADMISSION_CENTRES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                    <option value="">Online / no centre</option>
+                  </select>
+                  <button
+                    type="button"
+                    disabled={assigningCentre}
+                    onClick={() => void assignSelectedCentre()}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-brand-deep px-3 text-[12px] font-bold text-white hover:opacity-90 disabled:opacity-50"
+                  >
+                    <Icon name="pin" size={13} />
+                    {assigningCentre ? "Assigning…" : "Assign centre"}
+                  </button>
+                </div>
                 <button onClick={() => setSelected(new Set())} className="rounded-lg px-3 py-1.5 text-[12px] font-semibold text-[#41564f] hover:bg-white">
                   Clear selection
                 </button>
@@ -860,7 +905,31 @@ export default function LeadsPage() {
                           {l.source}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-[#41564f] font-medium">{l.location || "Online / Unassigned"}</td>
+                      <td className="py-3 px-4 text-[#41564f] font-medium">
+                        {isAdmin ? (
+                          <select
+                            value={leadCentreId(l) || ""}
+                            onChange={(e) => {
+                              const cid = e.target.value;
+                              const centre = ADMISSION_CENTRES.find((c) => c.id === cid);
+                              const loc = centre ? centre.name : "";
+                              patch(l.id, { centreId: cid, location: loc });
+                              show(loc ? `${l.name} assigned to ${loc}` : `${l.name} moved to Online / no centre`);
+                            }}
+                            aria-label={`Assign centre for ${l.name}`}
+                            className="max-w-[180px] rounded-lg border border-[#DCE8E4] bg-[#F7FAF9] px-2 py-1 text-[11.5px] font-semibold text-brand-ink outline-none focus:border-brand-teal cursor-pointer"
+                          >
+                            <option value="">Online / no centre</option>
+                            {ADMISSION_CENTRES.map((c) => (
+                              <option key={c.id} value={c.id}>
+                                {c.name}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span>{l.location || "Online / Unassigned"}</span>
+                        )}
+                      </td>
                       <td className="py-3 px-4">
                         <select
                           value={l.stage}
@@ -1586,7 +1655,7 @@ function LeadDetail({
   lead: CrmLead;
   stages: Stage[];
   isAdmin: boolean;
-  onPatch: (p: { stage?: Stage; owner?: string; value?: number; activity?: string; extra?: Record<string, any> }) => void;
+  onPatch: (p: { stage?: Stage; owner?: string; centreId?: string; location?: string; value?: number; activity?: string; extra?: Record<string, any> }) => void;
   onAddStage: (name: string) => Promise<{ ok: boolean; stage?: string; error?: string }>;
   onToast: (m: string) => void;
   onCall: (l: { id: string; name: string; phone: string }, channelOverride?: string) => void;
@@ -1781,40 +1850,67 @@ function LeadDetail({
             </dl>
           </div>
 
-          <div>
-            <div className="mb-1.5 flex items-center justify-between gap-2">
-              <span className="text-[12px] font-semibold text-[#41564f]">Stage</span>
-              <button
-                type="button"
-                onClick={() => {
-                  setAddingStage((v) => !v);
-                  setStageErr("");
+          <div className={`grid gap-3 ${isAdmin ? "grid-cols-1 sm:grid-cols-2" : "grid-cols-1"}`}>
+            <div>
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-[12px] font-semibold text-[#41564f]">Stage</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddingStage((v) => !v);
+                    setStageErr("");
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md bg-[#E9F6F2] px-2 py-0.5 text-[11px] font-bold text-brand-deep hover:bg-brand-teal hover:text-white transition"
+                  title="Add a new lead stage"
+                >
+                  <Icon name="plus" size={11} />
+                  {addingStage ? "Close" : "Add stage"}
+                </button>
+              </div>
+              <select
+                className={inputCls}
+                value={lead.stage}
+                onChange={(e) => {
+                  const nextStage = e.target.value as Stage;
+                  onPatch({ stage: nextStage });
+                  onToast(stageToast(lead, nextStage));
+                  if (nextStage === "BMIT" && !lead.extra?.["BMIT Test Date"]) {
+                    setBmitModalOpen(true);
+                  }
                 }}
-                className="inline-flex items-center gap-1 rounded-md bg-[#E9F6F2] px-2 py-0.5 text-[11px] font-bold text-brand-deep hover:bg-brand-teal hover:text-white transition"
-                title="Add a new lead stage"
               >
-                <Icon name="plus" size={11} />
-                {addingStage ? "Close" : "Add stage"}
-              </button>
+                {[...stages, ...(stages.includes(lead.stage) ? [] : [lead.stage])].map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
             </div>
-            <select
-              className={inputCls}
-              value={lead.stage}
-              onChange={(e) => {
-                const nextStage = e.target.value as Stage;
-                onPatch({ stage: nextStage });
-                onToast(stageToast(lead, nextStage));
-                if (nextStage === "BMIT" && !lead.extra?.["BMIT Test Date"]) {
-                  setBmitModalOpen(true);
-                }
-              }}
-            >
-              {[...stages, ...(stages.includes(lead.stage) ? [] : [lead.stage])].map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
+            {isAdmin && (
+              <div>
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <span className="text-[12px] font-semibold text-[#41564f]">Assign Centre</span>
+                </div>
+                <select
+                  className={inputCls}
+                  value={leadCentreId(lead) || ""}
+                  onChange={(e) => {
+                    const cid = e.target.value;
+                    const centre = ADMISSION_CENTRES.find((c) => c.id === cid);
+                    const loc = centre ? centre.name : "";
+                    onPatch({ centreId: cid, location: loc });
+                    onToast(loc ? `${lead.name} assigned to ${loc}` : `${lead.name} set to Online / no centre`);
+                  }}
+                >
+                  <option value="">Online / no centre</option>
+                  {ADMISSION_CENTRES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
           {addingStage && (
             <div className="rounded-xl border border-[#BFE6DC] bg-[#F4FBF9] p-3 space-y-2">
