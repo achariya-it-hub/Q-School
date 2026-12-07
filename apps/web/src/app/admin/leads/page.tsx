@@ -48,6 +48,7 @@ const SOURCE_FILTERS = [
 
 type ViewMode = "kanban" | "table" | "funnel" | "list";
 type DateRangeFilter = "all" | "today" | "week" | "month" | "custom";
+type LeadSort = "newest" | "oldest" | "name_asc" | "name_desc" | "location_asc" | "value_desc";
 
 /** YYYY-MM-DD in IST so Today / Week / Month / Custom filters match Indian calendar days. */
 function istDateKey(input: Date | string): string {
@@ -241,9 +242,9 @@ export default function LeadsPage() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [manageOpen, setManageOpen] = useState(false);
   const [q, setQ] = useState("");
-  const [owner, setOwner] = useState("All");
   const [src, setSrc] = useState("all");
   const [locationFilter, setLocationFilter] = useState("All");
+  const [sortBy, setSortBy] = useState<LeadSort>("newest");
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>("all");
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
@@ -332,7 +333,6 @@ export default function LeadsPage() {
 
   const shown = leads
     .filter((l) => showTest || !isClientTestLead(l))
-    .filter((l) => owner === "All" || l.owner === owner)
     .filter((l) => src === "all" || l.sourceKey === src)
     .filter((l) => {
       if (locationFilter === "All") return true;
@@ -358,7 +358,16 @@ export default function LeadsPage() {
     })
     .filter((l) =>
       `${l.name} ${l.phone} ${l.interest} ${l.source} ${l.location ?? ""} ${l.campaign ?? ""}`.toLowerCase().includes(q.toLowerCase())
-    );
+    )
+    .sort((a, b) => {
+      if (sortBy === "newest") return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
+      if (sortBy === "oldest") return (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0);
+      if (sortBy === "name_asc") return (a.name || "").localeCompare(b.name || "");
+      if (sortBy === "name_desc") return (b.name || "").localeCompare(a.name || "");
+      if (sortBy === "location_asc") return (a.location || "zzz").localeCompare(b.location || "zzz");
+      if (sortBy === "value_desc") return (b.value || 0) - (a.value || 0);
+      return 0;
+    });
   const testCount = leads.filter((l) => isClientTestLead(l)).length;
   const hiddenByFilters = leads.length - shown.length;
   const selectedShown = shown.filter((l) => selected.has(l.id));
@@ -511,17 +520,6 @@ export default function LeadsPage() {
             ))}
           </select>
           <select
-            value={owner}
-            onChange={(e) => setOwner(e.target.value)}
-            className="h-10 rounded-xl border border-[#E2ECE9] bg-[#F7FAF9] px-3 text-[13px] font-medium text-brand-ink outline-none focus:border-brand-teal"
-            aria-label="Owner"
-          >
-            <option value="All">All owners</option>
-            {AGENTS.map((a) => (
-              <option key={a}>{a}</option>
-            ))}
-          </select>
-          <select
             value={locationFilter}
             onChange={(e) => setLocationFilter(e.target.value)}
             className="h-10 rounded-xl border border-[#E2ECE9] bg-[#F7FAF9] px-3 text-[13px] font-medium text-brand-ink outline-none focus:border-brand-teal"
@@ -534,6 +532,19 @@ export default function LeadsPage() {
               </option>
             ))}
             <option value="__none">Online / no centre</option>
+          </select>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as LeadSort)}
+            className="h-10 rounded-xl border border-[#E2ECE9] bg-[#F7FAF9] px-3 text-[13px] font-medium text-brand-ink outline-none focus:border-brand-teal"
+            aria-label="Sort leads"
+          >
+            <option value="newest">Sort: Newest first</option>
+            <option value="oldest">Sort: Oldest first</option>
+            <option value="name_asc">Sort: Name (A → Z)</option>
+            <option value="name_desc">Sort: Name (Z → A)</option>
+            <option value="location_asc">Sort: Centre (A → Z)</option>
+            <option value="value_desc">Sort: Value (High → Low)</option>
           </select>
           <label className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#E2ECE9] bg-[#F7FAF9] px-3 text-[13px] font-medium text-brand-ink">
             <input type="checkbox" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} />
@@ -596,12 +607,11 @@ export default function LeadsPage() {
               />
             </div>
           )}
-          {hiddenByFilters > 0 && (q || owner !== "All" || src !== "all" || locationFilter !== "All" || dateFilter !== "all") && (
+          {hiddenByFilters > 0 && (q || src !== "all" || locationFilter !== "All" || dateFilter !== "all") && (
             <button
               type="button"
               onClick={() => {
                 setQ("");
-                setOwner("All");
                 setSrc("all");
                 setLocationFilter("All");
                 setDateFilter("all");
@@ -760,7 +770,7 @@ export default function LeadsPage() {
                   <th className="py-3 px-4">Name & Course</th>
                   <th className="py-3 px-4">Phone</th>
                   <th className="py-3 px-4">Source</th>
-                  <th className="py-3 px-4">Owner</th>
+                  <th className="py-3 px-4">Centre / Location</th>
                   <th className="py-3 px-4">Stage</th>
                   <th className="py-3 px-4 text-right">Value (₹)</th>
                   <th className="py-3 px-4 text-right">Action</th>
@@ -799,7 +809,7 @@ export default function LeadsPage() {
                           {l.source}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-[#41564f] font-medium">{l.owner}</td>
+                      <td className="py-3 px-4 text-[#41564f] font-medium">{l.location || "Online / Unassigned"}</td>
                       <td className="py-3 px-4">
                         <select
                           value={l.stage}
@@ -1041,7 +1051,6 @@ export default function LeadsPage() {
           }
           // Make sure the lead is visible: clear any filter that would hide it, then open it.
           setQ("");
-          setOwner("All");
           setSrc("all");
           setLocationFilter("All");
           setDateFilter("all");
@@ -1189,9 +1198,9 @@ function LeadCard({
         {l.isTest && <span className="rounded-md bg-[#FFF6E0] px-1.5 py-0.5 text-[10.5px] font-semibold text-[#8A5A00]">Test</span>}
         {l.value > 0 && <span className="text-[11px] font-bold text-brand-ink">{inr(l.value)}</span>}
       </div>
-      <div className="mt-2 flex items-center justify-between gap-2 text-[10.5px] text-[#7B8E89] border-t border-gray-100 pt-1.5">
-        <span className="truncate font-medium">{l.owner}</span>
-        <span className="shrink-0 font-medium text-[#5C716C]" title={`Received: ${formatLeadReceivedAt(l.createdAt, true)}`}>
+      <div className="mt-2 flex items-center justify-end gap-2 text-[10.5px] text-[#7B8E89] border-t border-gray-100 pt-1.5">
+        <span className="inline-flex items-center gap-1 shrink-0 font-medium text-[#5C716C]" title={`Received: ${formatLeadReceivedAt(l.createdAt, true)}`}>
+          <Icon name="clock" size={11} className="text-[#8AA39C]" />
           {formatLeadReceivedAt(l.createdAt)}
         </span>
       </div>
@@ -1721,49 +1730,40 @@ function LeadDetail({
             </dl>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <div className="mb-1.5 flex items-center justify-between gap-2">
-                <span className="text-[12px] font-semibold text-[#41564f]">Stage</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAddingStage((v) => !v);
-                    setStageErr("");
-                  }}
-                  className="inline-flex items-center gap-1 rounded-md bg-[#E9F6F2] px-2 py-0.5 text-[11px] font-bold text-brand-deep hover:bg-brand-teal hover:text-white transition"
-                  title="Add a new lead stage"
-                >
-                  <Icon name="plus" size={11} />
-                  {addingStage ? "Close" : "Add stage"}
-                </button>
-              </div>
-              <select
-                className={inputCls}
-                value={lead.stage}
-                onChange={(e) => {
-                  const nextStage = e.target.value as Stage;
-                  onPatch({ stage: nextStage });
-                  onToast(stageToast(lead, nextStage));
-                  if (nextStage === "BMIT" && !lead.extra?.["BMIT Test Date"]) {
-                    setBmitModalOpen(true);
-                  }
+          <div>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-[12px] font-semibold text-[#41564f]">Stage</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAddingStage((v) => !v);
+                  setStageErr("");
                 }}
+                className="inline-flex items-center gap-1 rounded-md bg-[#E9F6F2] px-2 py-0.5 text-[11px] font-bold text-brand-deep hover:bg-brand-teal hover:text-white transition"
+                title="Add a new lead stage"
               >
-                {[...stages, ...(stages.includes(lead.stage) ? [] : [lead.stage])].map((s) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
+                <Icon name="plus" size={11} />
+                {addingStage ? "Close" : "Add stage"}
+              </button>
             </div>
-            <Field label="Owner">
-              <select className={inputCls} value={lead.owner} onChange={(e) => (onPatch({ owner: e.target.value }), onToast(`Reassigned to ${e.target.value}`))}>
-                {[...AGENTS, ...(AGENTS.includes(lead.owner) ? [] : [lead.owner])].map((a) => (
-                  <option key={a}>{a}</option>
-                ))}
-              </select>
-            </Field>
+            <select
+              className={inputCls}
+              value={lead.stage}
+              onChange={(e) => {
+                const nextStage = e.target.value as Stage;
+                onPatch({ stage: nextStage });
+                onToast(stageToast(lead, nextStage));
+                if (nextStage === "BMIT" && !lead.extra?.["BMIT Test Date"]) {
+                  setBmitModalOpen(true);
+                }
+              }}
+            >
+              {[...stages, ...(stages.includes(lead.stage) ? [] : [lead.stage])].map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
           </div>
           {addingStage && (
             <div className="rounded-xl border border-[#BFE6DC] bg-[#F4FBF9] p-3 space-y-2">

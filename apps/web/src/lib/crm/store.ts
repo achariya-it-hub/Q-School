@@ -314,7 +314,10 @@ const newLeadId = () => `L-${Date.now().toString(36).toUpperCase()}-${Math.rando
 /* ───────── public API ───────── */
 
 export async function listLeads(): Promise<CrmLead[]> {
-  return serial(readLeads);
+  return serial(async () => {
+    const leads = await readLeads();
+    return leads.sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+  });
 }
 
 export async function readLog(): Promise<IngestEvent[]> {
