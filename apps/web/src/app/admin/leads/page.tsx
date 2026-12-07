@@ -48,7 +48,6 @@ const SOURCE_FILTERS = [
 
 type ViewMode = "kanban" | "table" | "funnel" | "list";
 type DateRangeFilter = "all" | "today" | "week" | "month" | "custom";
-type LeadSort = "newest" | "oldest" | "stage_asc" | "stage_desc" | "name_asc" | "name_desc" | "location_asc" | "value_desc";
 
 /** YYYY-MM-DD in IST so Today / Week / Month / Custom filters match Indian calendar days. */
 function istDateKey(input: Date | string): string {
@@ -268,13 +267,13 @@ export default function LeadsPage() {
   const [q, setQ] = useState("");
   const [src, setSrc] = useState("all");
   const [locationFilter, setLocationFilter] = useState("All");
-  const [sortBy, setSortBy] = useState<LeadSort>("newest");
+  const [stageFilter, setStageFilter] = useState("All");
   const [colSortDir, setColSortDir] = useState<Record<string, "desc" | "asc">>({});
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>("all");
 
   const toggleColSort = (stage: string) => {
     setColSortDir((prev) => {
-      const current = prev[stage] ?? (sortBy === "oldest" ? "asc" : "desc");
+      const current = prev[stage] ?? "desc";
       return { ...prev, [stage]: current === "desc" ? "asc" : "desc" };
     });
   };
@@ -388,25 +387,12 @@ export default function LeadsPage() {
       }
       return true;
     })
+    .filter((l) => stageFilter === "All" || l.stage === stageFilter)
     .filter((l) =>
       `${l.name} ${l.phone} ${l.interest} ${l.source} ${l.location ?? ""} ${l.campaign ?? ""}`.toLowerCase().includes(q.toLowerCase())
     )
-    .sort((a, b) => {
-      if (sortBy === "newest") return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
-      if (sortBy === "oldest") return (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0);
-      if (sortBy === "stage_asc" || sortBy === "stage_desc") {
-        const ia = stages.indexOf(a.stage);
-        const ib = stages.indexOf(b.stage);
-        const diff = (ia === -1 ? 999 : ia) - (ib === -1 ? 999 : ib);
-        if (diff !== 0) return sortBy === "stage_asc" ? diff : -diff;
-        return (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0);
-      }
-      if (sortBy === "name_asc") return (a.name || "").localeCompare(b.name || "");
-      if (sortBy === "name_desc") return (b.name || "").localeCompare(a.name || "");
-      if (sortBy === "location_asc") return (a.location || "zzz").localeCompare(b.location || "zzz");
-      if (sortBy === "value_desc") return (b.value || 0) - (a.value || 0);
-      return 0;
-    });
+    .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
+  const visibleStages = stageFilter === "All" ? stages : stages.filter((s) => s === stageFilter);
   const testCount = leads.filter((l) => isClientTestLead(l)).length;
   const hiddenByFilters = leads.length - shown.length;
   const selectedShown = shown.filter((l) => selected.has(l.id));
@@ -573,22 +559,17 @@ export default function LeadsPage() {
             <option value="__none">Online / no centre</option>
           </select>
           <select
-            value={sortBy}
-            onChange={(e) => {
-              setSortBy(e.target.value as LeadSort);
-              setColSortDir({});
-            }}
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value)}
             className="h-10 rounded-xl border border-[#E2ECE9] bg-[#F7FAF9] px-3 text-[13px] font-medium text-brand-ink outline-none focus:border-brand-teal"
-            aria-label="Sort leads"
+            aria-label="Filter by lead stage"
           >
-            <option value="newest">Sort: Newest first</option>
-            <option value="oldest">Sort: Oldest first</option>
-            <option value="stage_asc">Sort: Lead Stage (Pipeline order)</option>
-            <option value="stage_desc">Sort: Lead Stage (Reverse)</option>
-            <option value="name_asc">Sort: Name (A → Z)</option>
-            <option value="name_desc">Sort: Name (Z → A)</option>
-            <option value="location_asc">Sort: Centre (A → Z)</option>
-            <option value="value_desc">Sort: Value (High → Low)</option>
+            <option value="All">All stages</option>
+            {stages.map((s) => (
+              <option key={s} value={s}>
+                {s}
+              </option>
+            ))}
           </select>
           <label className="flex h-10 cursor-pointer items-center gap-2 rounded-xl border border-[#E2ECE9] bg-[#F7FAF9] px-3 text-[13px] font-medium text-brand-ink">
             <input type="checkbox" checked={showTest} onChange={(e) => setShowTest(e.target.checked)} />
@@ -651,13 +632,14 @@ export default function LeadsPage() {
               />
             </div>
           )}
-          {hiddenByFilters > 0 && (q || src !== "all" || locationFilter !== "All" || dateFilter !== "all") && (
+          {hiddenByFilters > 0 && (q || src !== "all" || locationFilter !== "All" || stageFilter !== "All" || dateFilter !== "all") && (
             <button
               type="button"
               onClick={() => {
                 setQ("");
                 setSrc("all");
                 setLocationFilter("All");
+                setStageFilter("All");
                 setDateFilter("all");
                 setCustomFrom("");
                 setCustomTo("");
@@ -701,14 +683,17 @@ export default function LeadsPage() {
           <div
             className="grid gap-3.5"
             style={{
-              gridTemplateColumns: `repeat(${stages.length}, minmax(220px, 1fr))`,
-              minWidth: `${Math.max(1240, stages.length * 232)}px`,
+              gridTemplateColumns:
+                visibleStages.length === 1
+                  ? "minmax(320px, 520px)"
+                  : `repeat(${visibleStages.length}, minmax(220px, 1fr))`,
+              minWidth: visibleStages.length === 1 ? undefined : `${Math.max(1240, visibleStages.length * 232)}px`,
             }}
           >
-            {stages.map((stage) => {
+            {visibleStages.map((stage) => {
               const theme = getStageTheme(stage);
               const overrideDir = colSortDir[stage];
-              const effectiveDir = overrideDir ?? (sortBy === "oldest" ? "asc" : "desc");
+              const effectiveDir = overrideDir ?? "desc";
               const colBase = shown.filter((l) => l.stage === stage);
               const col = overrideDir
                 ? [...colBase].sort((a, b) =>
@@ -959,10 +944,10 @@ export default function LeadsPage() {
             <p className="text-xs text-[#6b807b] mb-6">Stage conversion rates and drop-off analytics across all active leads.</p>
 
             <div className="space-y-4 max-w-4xl mx-auto">
-              {stages.map((stage, idx) => {
+              {visibleStages.map((stage, idx) => {
                 const theme = getStageTheme(stage);
                 const stageLeads = shown.filter((l) => l.stage === stage);
-                const prevStageCount = idx === 0 ? shown.length : shown.filter((l) => l.stage === stages[idx - 1]).length;
+                const prevStageCount = idx === 0 ? shown.length : shown.filter((l) => l.stage === visibleStages[idx - 1]).length;
                 const conversionPct = idx === 0 ? 100 : prevStageCount > 0 ? Math.round((stageLeads.length / prevStageCount) * 100) : 0;
                 const totalVal = stageLeads.reduce((a, l) => a + l.value, 0);
                 const widthPct = Math.max(25, 100 - idx * 12);
@@ -1013,7 +998,7 @@ export default function LeadsPage() {
       {/* ───────────────── 4. LIST VIEW ───────────────── */}
       {viewMode === "list" && (
         <div className="space-y-4">
-          {stages.map((stage) => {
+          {visibleStages.map((stage) => {
             const theme = getStageTheme(stage);
             const col = shown.filter((l) => l.stage === stage);
             const val = col.reduce((a, l) => a + l.value, 0);
@@ -1125,6 +1110,7 @@ export default function LeadsPage() {
           setQ("");
           setSrc("all");
           setLocationFilter("All");
+          setStageFilter("All");
           setDateFilter("all");
           setShowTest(true);
           if (r.lead?.id) setOpen(r.lead.id);
