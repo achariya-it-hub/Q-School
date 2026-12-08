@@ -135,6 +135,11 @@ export function SiteFooter({ stickyCtaSpace = false }: { stickyCtaSpace?: boolea
                 Refund Policy
               </Link>
             </li>
+            <li>
+              <Link href="/payment-policy" className="hover:text-[#2BD6B4] font-semibold transition">
+                Payment Policy
+              </Link>
+            </li>
           </ul>
         </div>
 
@@ -190,6 +195,9 @@ export function SiteFooter({ stickyCtaSpace = false }: { stickyCtaSpace?: boolea
             </Link>
             <Link href="/refund-policy" className="hover:text-white transition">
               Refund Policy
+            </Link>
+            <Link href="/payment-policy" className="hover:text-white transition">
+              Payment Policy
             </Link>
           </div>
         </div>
