@@ -9,6 +9,7 @@ import { isClientTestLead, useCrmLeads, type CrmLead } from "@/components/admin/
 import { Icon } from "@/components/icons";
 import { WaChat } from "@/components/admin/whatsapp";
 import { downloadCsvFile, parseCsvRows } from "@/lib/csv-helper";
+import { downloadXlsxFile } from "@/lib/excel-export";
 import { useAdminRole } from "@/lib/centre-head";
 
 
@@ -468,6 +469,65 @@ export default function LeadsPage() {
     show("All leads deleted");
   };
 
+  const handleExportExcel = () => {
+    const list = shown;
+    if (!list.length) {
+      show("No leads to export");
+      return;
+    }
+    const headers = [
+      "Lead ID",
+      "Name",
+      "Phone",
+      "Email",
+      "Lead Stage",
+      "Centre / Location",
+      "Source",
+      "Interested In",
+      "Campaign",
+      "Received (IST)",
+      "Expected Fee (₹)",
+      "BMIT Test Date",
+      "BMIT Slot",
+      "Latest Activity",
+    ];
+    const rows = list.map((l) => {
+      const latestNote = Array.isArray(l.timeline) && l.timeline.length ? l.timeline[l.timeline.length - 1]?.what || "" : "";
+      return [
+        l.id,
+        l.name,
+        l.phone || "",
+        l.email || "",
+        l.stage || "Enquiry",
+        l.location || "Online / Unassigned",
+        l.source || "",
+        l.interest || "",
+        l.campaign || "",
+        formatLeadReceivedAt(l.createdAt, true),
+        Number(l.value) || 0,
+        l.extra?.["BMIT Test Date Formatted"] || l.extra?.["BMIT Test Date"] || "",
+        l.extra?.["BMIT Test Slot"] || "",
+        latestNote,
+      ];
+    });
+
+    const stageRows = stages.map((st) => {
+      const inStage = list.filter((l) => l.stage === st);
+      const totalVal = inStage.reduce((sum, l) => sum + (Number(l.value) || 0), 0);
+      return [st, inStage.length, totalVal];
+    });
+    const grandVal = list.reduce((sum, l) => sum + (Number(l.value) || 0), 0);
+    stageRows.push(["Total", list.length, grandVal]);
+
+    const today = new Date().toISOString().slice(0, 10);
+    const filename = `qschool-leads-${today}.xlsx`;
+    downloadXlsxFile(filename, [
+      { name: "Leads", headers, rows },
+      { name: "Stage Summary", headers: ["Lead Stage", "Lead Count", "Expected Fee (₹)"], rows: stageRows },
+    ]);
+    show(`Exported ${list.length} lead${list.length === 1 ? "" : "s"} with stages to ${filename}`);
+  };
+
   return (
     <AdminShell>
       <PageHeader
@@ -482,6 +542,9 @@ export default function LeadsPage() {
             <Icon name="globe" size={16} /> Lead sources
           </Link>
         )}
+        <Btn variant="ghost" icon="download" onClick={handleExportExcel}>
+          Export Excel
+        </Btn>
         <Btn variant="ghost" icon="upload" onClick={() => setBulkOpen(true)}>
           Bulk upload
         </Btn>
