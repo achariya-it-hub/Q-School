@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default function RefundPolicyPage() {
-  const lastUpdated = "November 11, 2026";
+  const lastUpdated = "December 8, 2026";
 
   return (
     <div className="min-h-screen bg-[#F4FAF8] text-brand-ink flex flex-col justify-between">
@@ -114,12 +114,20 @@ export default function RefundPolicyPage() {
                   info@theqschool.com
                 </a>
               </p>
-              <p>
-                Also see our{" "}
+              <div className="pt-2 flex flex-wrap gap-4">
+                <Link href="/cancellation-policy" className="font-bold text-brand-teal hover:underline">
+                  Cancellation Policy →
+                </Link>
+                <Link href="/terms-and-conditions" className="font-bold text-brand-teal hover:underline">
+                  Terms &amp; Conditions →
+                </Link>
+                <Link href="/payment-policy" className="font-bold text-brand-teal hover:underline">
+                  Payment Policy →
+                </Link>
                 <Link href="/privacy" className="font-bold text-brand-teal hover:underline">
                   Privacy Policy →
                 </Link>
-              </p>
+              </div>
             </div>
           </section>
         </div>

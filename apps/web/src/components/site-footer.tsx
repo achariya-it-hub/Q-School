@@ -126,6 +126,11 @@ export function SiteFooter({ stickyCtaSpace = false }: { stickyCtaSpace?: boolea
               </Link>
             </li>
             <li className="pt-1 border-t border-white/10">
+              <Link href="/terms-and-conditions" className="hover:text-[#2BD6B4] font-semibold transition">
+                Terms &amp; Conditions
+              </Link>
+            </li>
+            <li>
               <Link href="/privacy" className="hover:text-[#2BD6B4] font-semibold transition">
                 Privacy Policy
               </Link>
@@ -133,6 +138,11 @@ export function SiteFooter({ stickyCtaSpace = false }: { stickyCtaSpace?: boolea
             <li>
               <Link href="/refund-policy" className="hover:text-[#2BD6B4] font-semibold transition">
                 Refund Policy
+              </Link>
+            </li>
+            <li>
+              <Link href="/cancellation-policy" className="hover:text-[#2BD6B4] font-semibold transition">
+                Cancellation Policy
               </Link>
             </li>
             <li>
@@ -194,12 +204,18 @@ export function SiteFooter({ stickyCtaSpace = false }: { stickyCtaSpace?: boolea
           <p className="font-semibold text-white/80">
             © 2026  Q-School - A Unit of Divine Grace Foundation
           </p>
-          <div className="flex items-center gap-5">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+            <Link href="/terms-and-conditions" className="hover:text-white transition">
+              Terms &amp; Conditions
+            </Link>
             <Link href="/privacy" className="hover:text-white transition">
               Privacy Policy
             </Link>
             <Link href="/refund-policy" className="hover:text-white transition">
               Refund Policy
+            </Link>
+            <Link href="/cancellation-policy" className="hover:text-white transition">
+              Cancellation Policy
             </Link>
             <Link href="/payment-policy" className="hover:text-white transition">
               Payment Policy
