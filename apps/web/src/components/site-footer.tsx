@@ -140,6 +140,11 @@ export function SiteFooter({ stickyCtaSpace = false }: { stickyCtaSpace?: boolea
                 Payment Policy
               </Link>
             </li>
+            <li>
+              <Link href="/franchise-policy" className="hover:text-[#2BD6B4] font-semibold transition">
+                Franchise Policy
+              </Link>
+            </li>
           </ul>
         </div>
 
@@ -198,6 +203,9 @@ export function SiteFooter({ stickyCtaSpace = false }: { stickyCtaSpace?: boolea
             </Link>
             <Link href="/payment-policy" className="hover:text-white transition">
               Payment Policy
+            </Link>
+            <Link href="/franchise-policy" className="hover:text-white transition">
+              Franchise Policy
             </Link>
           </div>
         </div>
