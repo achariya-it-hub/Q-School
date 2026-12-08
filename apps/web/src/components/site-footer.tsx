@@ -183,6 +183,14 @@ export function SiteFooter({ stickyCtaSpace = false }: { stickyCtaSpace?: boolea
             </li>
             <li>
               <span className="block text-[11px] font-semibold text-white/40 uppercase">
+                Registered Office
+              </span>
+              <span className="leading-relaxed text-white/85">
+                R.S No. 222/1, 222/2, Pondy Main Road, Villianur, Puducherry-605 110.
+              </span>
+            </li>
+            <li>
+              <span className="block text-[11px] font-semibold text-white/40 uppercase">
                 Support Hours
               </span>
               <span>Mon–Sat, 9am–7pm IST</span>
