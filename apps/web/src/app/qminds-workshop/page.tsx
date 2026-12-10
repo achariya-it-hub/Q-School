@@ -133,6 +133,10 @@ const CLARITY_INCLUDES = [
   "Enrolment guidance.",
 ];
 
+const WA_URL =
+  "https://wa.me/919944454840?text=" +
+  encodeURIComponent("Hi Q-School, I would like to know more about the Q-Minds for Adults Midbrain Activation Workshop.");
+
 export default function QMindsMidbrainActivationLandingPage() {
   return (
     <div className="min-h-screen bg-[#f4faf8] text-brand-ink">
@@ -150,8 +154,17 @@ export default function QMindsMidbrainActivationLandingPage() {
 
           <div className="flex items-center gap-2.5">
             <a
+              href={WA_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-3.5 py-2.5 text-xs font-extrabold text-[#022414] shadow-sm transition hover:bg-[#1ebe5d]"
+            >
+              <Icon name="message" size={14} />
+              <span className="hidden sm:inline">WhatsApp</span>
+            </a>
+            <a
               href="tel:+919944454840"
-              className="hidden md:inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-3.5 py-2 text-xs font-bold text-white/90 transition hover:bg-white/15"
+              className="hidden lg:inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/5 px-3.5 py-2 text-xs font-bold text-white/90 transition hover:bg-white/15"
             >
               <Icon name="phone" size={14} className="text-[#2BD6B4]" />
               +91 99444 54840
@@ -250,6 +263,15 @@ export default function QMindsMidbrainActivationLandingPage() {
               </div>
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
+                <a
+                  href={WA_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#022414] shadow-md transition hover:bg-[#1ebe5d]"
+                >
+                  <Icon name="message" size={15} />
+                  Chat on WhatsApp
+                </a>
                 <a
                   href="#introducing"
                   className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/20"
@@ -669,13 +691,22 @@ export default function QMindsMidbrainActivationLandingPage() {
             <p className="mt-3 text-base font-medium text-white/90 sm:text-lg">
               Take the first step. Experience Q-Minds Midbrain Activation for Adults.
             </p>
-            <div className="mt-7">
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <a
                 href="#clarity-call"
                 className="btn-3d btn-3d-mint inline-flex items-center gap-2 rounded-xl px-8 py-4 text-sm font-extrabold uppercase tracking-wide text-brand-deep"
               >
                 BOOK YOUR CLARITY CALL @ ₹9
                 <Icon name="arrowRight" size={16} />
+              </a>
+              <a
+                href={WA_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-7 py-4 text-sm font-extrabold uppercase tracking-wide text-[#022414] shadow-lg transition hover:bg-[#1ebe5d]"
+              >
+                <Icon name="message" size={16} />
+                WhatsApp +91 99444 54840
               </a>
             </div>
             <p className="mt-4 text-xs text-white/75">
@@ -713,6 +744,18 @@ export default function QMindsMidbrainActivationLandingPage() {
           </div>
         </div>
       </footer>
+
+      {/* Floating WhatsApp Quick-Chat Button */}
+      <a
+        href={WA_URL}
+        target="_blank"
+        rel="noreferrer"
+        aria-label="Chat with Q-School on WhatsApp (+91 99444 54840)"
+        className="fixed bottom-20 left-4 z-50 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-xs font-extrabold text-[#022414] shadow-[0_10px_28px_rgba(37,211,102,0.45)] transition hover:scale-105 hover:bg-[#1ebe5d] md:bottom-6 md:left-6"
+      >
+        <Icon name="message" size={18} />
+        <span className="hidden sm:inline">WhatsApp Us</span>
+      </a>
 
       {/* Sticky Mobile Bottom CTA Bar */}
       <div className="fixed inset-x-0 bottom-0 z-40 border-t border-[#2BD6B4]/30 bg-[#021B17]/95 px-4 py-3 text-white backdrop-blur-md md:hidden">
