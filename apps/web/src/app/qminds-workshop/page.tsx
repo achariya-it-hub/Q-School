@@ -137,6 +137,14 @@ const WA_URL =
   "https://wa.me/919944454840?text=" +
   encodeURIComponent("Hi Q-School, I would like to know more about the Q-Minds for Adults Midbrain Activation Workshop.");
 
+function WhatsAppLogo({ size = 16 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.49 0 .14 5.35.14 11.92c0 2.1.55 4.15 1.59 5.96L0 24l6.29-1.65a11.88 11.88 0 0 0 5.77 1.47h.01c6.57 0 11.92-5.35 11.92-11.92 0-3.18-1.24-6.17-3.47-8.42ZM12.07 21.8h-.01a9.88 9.88 0 0 1-5.04-1.38l-.36-.21-3.73.98 1-3.64-.24-.37a9.86 9.86 0 0 1-1.52-5.26c0-5.46 4.44-9.9 9.9-9.9 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 0 1 2.9 7c0 5.46-4.44 9.88-9.9 9.88Zm5.43-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.09 4.5.71.31 1.27.49 1.7.63.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z" />
+    </svg>
+  );
+}
+
 export default function QMindsMidbrainActivationLandingPage() {
   return (
     <div className="min-h-screen bg-[#f4faf8] text-brand-ink">
@@ -157,9 +165,9 @@ export default function QMindsMidbrainActivationLandingPage() {
               href={WA_URL}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-3.5 py-2.5 text-xs font-extrabold text-[#022414] shadow-sm transition hover:bg-[#1ebe5d]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#25D366] px-3.5 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#1ebe5d]"
             >
-              <Icon name="message" size={14} />
+              <WhatsAppLogo size={15} />
               <span className="hidden sm:inline">WhatsApp</span>
             </a>
             <a
@@ -267,9 +275,9 @@ export default function QMindsMidbrainActivationLandingPage() {
                   href={WA_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-[#022414] shadow-md transition hover:bg-[#1ebe5d]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-white shadow-md transition hover:bg-[#1ebe5d]"
                 >
-                  <Icon name="message" size={15} />
+                  <WhatsAppLogo size={15} />
                   Chat on WhatsApp
                 </a>
                 <a
@@ -703,9 +711,9 @@ export default function QMindsMidbrainActivationLandingPage() {
                 href={WA_URL}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-7 py-4 text-sm font-extrabold uppercase tracking-wide text-[#022414] shadow-lg transition hover:bg-[#1ebe5d]"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-7 py-4 text-sm font-extrabold uppercase tracking-wide text-white shadow-lg transition hover:bg-[#1ebe5d]"
               >
-                <Icon name="message" size={16} />
+                <WhatsAppLogo size={17} />
                 WhatsApp +91 99444 54840
               </a>
             </div>
@@ -745,15 +753,15 @@ export default function QMindsMidbrainActivationLandingPage() {
         </div>
       </footer>
 
-      {/* Floating WhatsApp Quick-Chat Button */}
+      {/* Floating WhatsApp Quick-Chat Button (Bottom-Right) */}
       <a
         href={WA_URL}
         target="_blank"
         rel="noreferrer"
         aria-label="Chat with Q-School on WhatsApp (+91 99444 54840)"
-        className="fixed bottom-20 left-4 z-50 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-xs font-extrabold text-[#022414] shadow-[0_10px_28px_rgba(37,211,102,0.45)] transition hover:scale-105 hover:bg-[#1ebe5d] md:bottom-6 md:left-6"
+        className="fixed bottom-20 right-4 z-50 inline-flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-xs font-extrabold text-white shadow-[0_10px_28px_rgba(37,211,102,0.45)] transition hover:scale-105 hover:bg-[#1ebe5d] md:bottom-6 md:right-6"
       >
-        <Icon name="message" size={18} />
+        <WhatsAppLogo size={18} />
         <span className="hidden sm:inline">WhatsApp Us</span>
       </a>
 
