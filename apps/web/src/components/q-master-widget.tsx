@@ -54,8 +54,15 @@ export function QMasterWidget() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open]);
 
-  // Hide floating widget when on the dedicated Q-Master full-screen page or dismissed
-  if (pathname === "/q-master" || dismissed) return null;
+  // Hide floating widget on the dedicated Q-Master page, focused campaign landing pages, or when dismissed
+  if (
+    pathname === "/q-master" ||
+    pathname?.startsWith("/qminds-workshop") ||
+    pathname?.startsWith("/qminds-midbrain-activation") ||
+    dismissed
+  ) {
+    return null;
+  }
 
   const fetchLiveGemini = async (q: string, level: string): Promise<string | null> => {
     const cleanKey = apiKey.trim();
