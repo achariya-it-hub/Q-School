@@ -31,11 +31,11 @@ const UDFS = ["udf1", "udf2", "udf3", "udf4", "udf5", "udf6", "udf7", "udf8", "u
 
 /** Easebuzz validates these strictly; clean them so a stray character doesn't fail the payment. */
 const clean = {
-  name: (s: string) => (s || "Parent").replace(/[^A-Za-z .]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Parent",
-  product: (s: string) => (s || "Q-School fee").replace(/[^A-Za-z0-9 ,.\-_()/&]/g, " ").replace(/\s+/g, " ").trim().slice(0, 100) || "Q-School fee",
+  name: (s: string) => (s || "Participant").replace(/[^A-Za-z ]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "Participant",
+  product: (s: string) => (s || "QSchool fee").replace(/[^A-Za-z0-9 ]/g, " ").replace(/\s+/g, " ").trim().slice(0, 45) || "QSchool fee",
   phone: (s: string) => (s || "").replace(/\D/g, "").slice(-10),
   email: (s?: string) => (s && /^\S+@\S+\.\S+$/.test(s.trim()) ? s.trim() : "payments@theqschool.com"),
-  udf: (s?: string) => (s || "").replace(/[^A-Za-z0-9 \-_.:@/]/g, "").slice(0, 100),
+  udf: (s?: string) => (s || "").replace(/[^A-Za-z0-9 _-]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40),
 };
 
 export interface InitiateInput {
@@ -78,7 +78,12 @@ export async function initiatePayment(i: InitiateInput): Promise<{ accessKey: st
   });
   const j = await r.json().catch(() => ({}));
   if (Number(j?.status) !== 1 || !j?.data) {
-    const why = typeof j?.data === "string" ? j.data : j?.error_desc || j?.message || `HTTP ${r.status}`;
+    const parts = [
+      typeof j?.data === "string" ? j.data : "",
+      typeof j?.error_desc === "string" ? j.error_desc : "",
+      typeof j?.message === "string" ? j.message : "",
+    ].filter((v, idx, arr) => v && arr.indexOf(v) === idx);
+    const why = parts.join(" — ") || `HTTP ${r.status}`;
     throw new Error(`Easebuzz could not start the payment: ${why}`);
   }
   return { accessKey: String(j.data), url: `${PAY()}/pay/${encodeURIComponent(String(j.data))}` };

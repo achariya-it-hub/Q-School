@@ -109,7 +109,7 @@ export async function POST(req: Request) {
       const checkout = await initiatePayment({
         txnid: booking.txnid,
         amount: 9,
-        productinfo: "Q-Minds for Adults Clarity Call Registration",
+        productinfo: "QMinds Adults Clarity Call",
         firstname: fullName,
         phone,
         email,
@@ -118,7 +118,7 @@ export async function POST(req: Request) {
         udf: {
           udf1: booking.regId,
           udf2: callDate,
-          udf3: slot,
+          udf3: slot.replace(/[^A-Za-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(),
         },
       });
       return NextResponse.json({ ok: true, regId: booking.regId, paymentUrl: checkout.url });
