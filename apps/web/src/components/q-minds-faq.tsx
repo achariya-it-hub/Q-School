@@ -5,7 +5,7 @@ import { Icon } from "@/components/icons";
 
 type Category = "all" | "programme" | "workshop" | "clarity";
 
-interface FaqItem {
+export interface FaqItem {
   num: string;
   q: string;
   a: string;
@@ -58,12 +58,19 @@ const FILTERS: { key: Category; label: string }[] = [
   { key: "clarity", label: "₹9 Clarity Call" },
 ];
 
-export function QMindsFaqSection() {
+export function QMindsFaqSection({ items }: { items?: FaqItem[] } = {}) {
+  const list = items && items.length ? items : FAQS;
   const [filter, setFilter] = useState<Category>("all");
-  const [openNums, setOpenNums] = useState<string[]>(["01"]);
+  const [openNums, setOpenNums] = useState<string[]>([list[0]?.num || "01"]);
 
-  const visible = filter === "all" ? FAQS : FAQS.filter((f) => f.category === filter);
+  const visible = filter === "all" ? list : list.filter((f) => f.category === filter);
   const allOpen = visible.length > 0 && visible.every((f) => openNums.includes(f.num));
+  const filters: { key: Category; label: string }[] = [
+    { key: "all", label: `All Questions (${list.length})` },
+    { key: "programme", label: "Programme" },
+    { key: "workshop", label: "Jan 2027 Workshop" },
+    { key: "clarity", label: "₹9 Clarity Call" },
+  ];
 
   const toggle = (num: string) => {
     setOpenNums((prev) => (prev.includes(num) ? prev.filter((n) => n !== num) : [...prev, num]));
@@ -106,7 +113,7 @@ export function QMindsFaqSection() {
 
                 {/* Category Filter Pills */}
                 <div className="mt-6 flex flex-wrap gap-2">
-                  {FILTERS.map((f) => {
+                  {filters.map((f) => {
                     const active = filter === f.key;
                     return (
                       <button
@@ -114,7 +121,7 @@ export function QMindsFaqSection() {
                         type="button"
                         onClick={() => {
                           setFilter(f.key);
-                          const nextList = f.key === "all" ? FAQS : FAQS.filter((x) => x.category === f.key);
+                          const nextList = f.key === "all" ? list : list.filter((x) => x.category === f.key);
                           if (nextList.length) setOpenNums([nextList[0].num]);
                         }}
                         className={`rounded-full px-3.5 py-1.5 text-xs font-bold transition ${

@@ -2,115 +2,87 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Icon, type IconName } from "@/components/icons";
 import { QMindsClarityForm } from "@/components/q-minds-clarity-form";
-import { QMindsFaqSection } from "@/components/q-minds-faq";
+import { QMindsFaqSection, type FaqItem } from "@/components/q-minds-faq";
 import { QuantumWaveStream } from "@/components/ui/quantum-effects";
 
 export const metadata: Metadata = {
-  title: "Q-Minds for Adults — Midbrain Activation | Q-School",
+  title: "Q-Minds for Adults | Awaken Your Awareness. Explore Your Intuition. — Q-School",
   description:
-    "Q-Minds for Adults Midbrain Activation by Q-School: an experiential learning programme exploring focus, blindfold sensory awareness, observation, imagination and creative thinking. 23 & 24 January 2027 at Adyar, Chennai + 12 weeks follow-up. Book your ₹9 Clarity Call.",
+    "An immersive experiential programme bringing together guided meditation, breathwork, brain exercises and sensory activities to help adults explore concentration, intuition and conscious living. 23 & 24 January 2027 at Adyar, Chennai + 12 Guided Online Classes.",
   alternates: { canonical: "/qminds-workshop" },
   openGraph: {
-    title: "Q-Minds for Adults — Midbrain Activation | What If Your Mind Can Do More Than You Think?",
+    title: "Q-Minds for Adults | Awaken Your Awareness. Explore Your Intuition.",
     description:
-      "2-Day Physical Workshop at Adyar, Chennai (23 & 24 Jan 2027) + 12 Weeks Follow-up. Limited to 20 Adults. Book your personalised 15-minute clarity call for just ₹9.",
+      "2-Day Immersive Workshop at Adyar, Chennai (23 & 24 January 2027) + 12 Guided Online Classes. Limited to 20 adults. Book Your Clarity Call @ ₹9.",
     type: "website",
   },
 };
 
-const EXPERIENCE_POINTS = [
-  "Blindfold-based sensory activities.",
-  "Focus and concentration.",
-  "Observation and perception.",
-  "Imagination and visualisation.",
-  "Creative thinking.",
-];
-
-const EXPLORE_PILLARS: { title: string; desc: string; icon: IconName }[] = [
+const BENEFITS: { title: string; desc: string; icon: IconName; accent: string }[] = [
   {
-    title: "FOCUS & CONCENTRATION",
-    desc: "Explore practices that encourage attention and focus.",
+    title: "Focus & Concentration",
+    desc: "Practise directing and sustaining attention.",
     icon: "checkCircle",
+    accent: "from-emerald-500 to-teal-600",
   },
   {
-    title: "SENSORY AWARENESS",
-    desc: "Experience guided sensory activities.",
+    title: "Sensory Awareness",
+    desc: "Become more attentive to everyday sensory experiences.",
     icon: "eye",
+    accent: "from-cyan-500 to-teal-600",
   },
   {
-    title: "OBSERVATION & PERCEPTION",
-    desc: "Explore new ways of noticing and interpreting information.",
-    icon: "search",
-  },
-  {
-    title: "IMAGINATION & VISUALISATION",
-    desc: "Engage in creative thinking exercises.",
+    title: "Intuitive Awareness",
+    desc: "Explore inner impressions and intuitive thinking.",
     icon: "star",
+    accent: "from-amber-500 to-orange-500",
   },
   {
-    title: "CONSCIOUS AWARENESS",
-    desc: "Become more aware of your thoughts and learning experiences.",
-    icon: "shield",
+    title: "Mind-Body Connection",
+    desc: "Experience the relationship between movement, breath and relaxation.",
+    icon: "heart",
+    accent: "from-rose-500 to-pink-600",
   },
   {
-    title: "CREATIVE THINKING",
-    desc: "Explore possibilities beyond familiar thinking patterns.",
+    title: "Conscious Living",
+    desc: "Cultivate mindful listening, observation and intentional habits.",
     icon: "globe",
+    accent: "from-violet-500 to-purple-600",
   },
 ];
 
-const PROGRAMME_STRUCTURE = [
-  { label: "Initial Workshop", value: "2 Days", icon: "calendar" as IconName },
-  { label: "Follow-up Learning", value: "12 Weeks", icon: "clock" as IconName },
-  { label: "Learning Format", value: "Online / Offline", icon: "webinar" as IconName },
-  { label: "Workshop Venue", value: "Adyar, Chennai", icon: "pin" as IconName },
+const JOURNEY_STEPS = [
+  {
+    badge: "Day 1",
+    title: "Introduction & Preparation",
+    desc: "Brain exercises, breathwork, light-based focus, chanting, meditation and introductory sensory activities. One-hour music sessions in the morning and evening.",
+    image: "/images/q-minds/workshop-breathwork.jpg",
+    alt: "Adults practising guided breathwork during Day 1 of Q-Minds Workshop",
+  },
+  {
+    badge: "Day 2",
+    title: "Deepening the Experience",
+    desc: "Continued guided practices, progressive sensory challenges and reflection. One-hour music sessions in the morning and afternoon.",
+    image: "/images/q-minds/workshop-blindfold-sensory.jpg",
+    alt: "Participant exploring supervised sensory awareness on Day 2 of Q-Minds Workshop",
+  },
+  {
+    badge: "Follow-Up",
+    title: "12 Guided Online Classes",
+    desc: "Continue practising with facilitator guidance, progressive activities and reflection beyond the physical workshop.",
+    image: "/images/q-minds/workshop-music-session.jpg",
+    alt: "Adult relaxing in a guided music and reflection session",
+  },
 ];
 
-const AUDIENCE_POINTS = [
-  "Explore new learning experiences.",
-  "Develop better focus and attention habits.",
-  "Improve their awareness and observation.",
-  "Experience guided sensory activities.",
-  "Explore creative thinking and personal development.",
-  "Take a step beyond your everyday routine.",
-];
-
-const BENEFITS: { title: string; icon: IconName; accent: string }[] = [
-  { title: "Focus and attention.", icon: "checkCircle", accent: "from-emerald-500 to-teal-600" },
-  { title: "Sensory awareness.", icon: "eye", accent: "from-cyan-500 to-teal-600" },
-  { title: "Observation skills.", icon: "search", accent: "from-sky-500 to-blue-600" },
-  { title: "Imagination and visualisation.", icon: "star", accent: "from-amber-500 to-orange-500" },
-  { title: "Creative thinking.", icon: "globe", accent: "from-violet-500 to-purple-600" },
-  { title: "Conscious learning.", icon: "book", accent: "from-teal-500 to-emerald-600" },
-  { title: "Personal development.", icon: "award", accent: "from-rose-500 to-pink-600" },
-  { title: "Experiential learning.", icon: "crown", accent: "from-indigo-500 to-blue-600" },
-];
-
-const TRAINER_VOICES = [
-  {
-    badge: "Trainer Voice 01",
-    role: "Q-Minds Lead Facilitator",
-    quote: "Guided experiential practices help adults slow down, tune in, and rediscover how sharply they can observe and focus.",
-    initials: "T1",
-  },
-  {
-    badge: "Trainer Voice 02",
-    role: "Sensory & Focus Mentor",
-    quote: "When participants step beyond familiar visual habits, they experience a refreshing shift in concentration and perception.",
-    initials: "T2",
-  },
-  {
-    badge: "Trainer Voice 03",
-    role: "Experiential Learning Coach",
-    quote: "The two-day immersion opens the door, and the 12 weeks of structured follow-up turn awareness into an everyday habit.",
-    initials: "T3",
-  },
-  {
-    badge: "Trainer Voice 04",
-    role: "Q-School Programme Trainer",
-    quote: "Every adult brings unique life experience — Q-Minds creates a structured space to explore imagination and conscious learning.",
-    initials: "T4",
-  },
+const WHO_IS_THIS_FOR = [
+  "Parents who wish to explore conscious awareness and personal development.",
+  "Working professionals looking to cultivate better attention habits.",
+  "Entrepreneurs and leaders interested in intuitive thinking and mindful decision-making.",
+  "Educators interested in experiential learning.",
+  "Adults interested in meditation, mindfulness and sensory exploration.",
+  "Individuals seeking a meaningful break from their everyday routines.",
+  "Anyone curious about the relationship between the mind, senses and awareness.",
 ];
 
 const WORKSHOP_TABLE = [
@@ -118,24 +90,61 @@ const WORKSHOP_TABLE = [
   { label: "Participants", value: "Parents" },
   { label: "Duration", value: "2 Days" },
   { label: "Venue", value: "Adyar, Chennai" },
-  { label: "Follow-up", value: "12 Weeks" },
-  { label: "Format", value: "Online / Offline" },
+  { label: "Follow-up", value: "12 Guided Online Classes" },
+  { label: "Format", value: "Physical Workshop + Online Follow-up" },
   { label: "Batch Capacity", value: "20 Adults" },
   { label: "Language", value: "To be confirmed" },
   { label: "Workshop Timings", value: "To be confirmed" },
 ];
 
-const CLARITY_INCLUDES = [
-  "One-on-one consultation.",
-  "Programme overview.",
-  "Workshop information.",
-  "Learning approach.",
-  "Enrolment guidance.",
+const WORKSHOP_FAQS: FaqItem[] = [
+  {
+    num: "01",
+    q: "What is Q-Minds?",
+    a: "An experiential programme exploring focus, sensory awareness, intuition and mindfulness.",
+    category: "programme",
+    tag: "Programme",
+  },
+  {
+    num: "02",
+    q: "Is this a midbrain activation programme?",
+    a: "It uses practices associated with programmes popularly called midbrain activation, without claiming to activate specific glands or brain regions.",
+    category: "programme",
+    tag: "Programme",
+  },
+  {
+    num: "03",
+    q: "Why are blindfolds used?",
+    a: "To temporarily reduce visual input and explore other available sensory cues in safe, supervised activities. Seeing colours or reading without vision is not scientifically established.",
+    category: "workshop",
+    tag: "Methodology",
+  },
+  {
+    num: "04",
+    q: "How long is the programme?",
+    a: "A two-day physical workshop followed by 12 guided online classes.",
+    category: "workshop",
+    tag: "Workshop",
+  },
+  {
+    num: "05",
+    q: "Is this a medical treatment?",
+    a: "No. It is a personal development programme, not a substitute for healthcare.",
+    category: "programme",
+    tag: "Programme",
+  },
+  {
+    num: "06",
+    q: "Is ₹9 the workshop fee?",
+    a: "No. It is the clarity-call registration fee.",
+    category: "clarity",
+    tag: "₹9 Clarity Call",
+  },
 ];
 
 const WA_URL =
   "https://wa.me/919944454840?text=" +
-  encodeURIComponent("Hi Q-School, I would like to know more about the Q-Minds for Adults Midbrain Activation Workshop.");
+  encodeURIComponent("Hi Q-School, I would like to know more about the Q-Minds for Adults Workshop (23 & 24 Jan 2027, Adyar, Chennai).");
 
 function WhatsAppLogo({ size = 16 }: { size?: number }) {
   return (
@@ -145,10 +154,10 @@ function WhatsAppLogo({ size = 16 }: { size?: number }) {
   );
 }
 
-export default function QMindsMidbrainActivationLandingPage() {
+export default function QMindsWorkshopLandingPage() {
   return (
     <div className="min-h-screen bg-[#f4faf8] text-brand-ink">
-      {/* Focused Landing Page Header (Zero Nav Distractions for High Ad Conversion) */}
+      {/* Focused Landing Page Header */}
       <header className="sticky top-0 z-50 border-b border-white/10 bg-[#021B17]/95 text-white backdrop-blur-md">
         <div className="container-qs flex h-[70px] items-center justify-between gap-3">
           <Link href="/" className="flex items-center gap-2.5">
@@ -156,7 +165,7 @@ export default function QMindsMidbrainActivationLandingPage() {
             <img src="/logo.png" alt="Q-School" className="h-9 w-auto rounded-lg bg-white px-2 py-1" />
             <div className="hidden sm:block leading-tight">
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#2BD6B4]">Q-Minds for Adults</p>
-              <p className="text-[11px] font-semibold text-white/75">Midbrain Activation Programme</p>
+              <p className="text-[11px] font-semibold text-white/75">2-Day Workshop + 12 Online Classes</p>
             </div>
           </Link>
 
@@ -189,17 +198,18 @@ export default function QMindsMidbrainActivationLandingPage() {
       </header>
 
       <main className="pb-24 md:pb-0">
-        {/* ABOVE-THE-FOLD CONVERSION HERO (Split: Pitch + Live ₹9 Clarity Call Form) */}
+        {/* 01 / HERO BANNER (Split: Copy + Live ₹9 Clarity Call Form) */}
         <section id="clarity-call" className="relative overflow-hidden bg-[#021B17] py-12 text-white lg:py-16">
           {/* Background Photo with Deep Overlay Shadows */}
           <div className="absolute inset-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src="/images/q-minds/hero-adult-blindfold.jpg"
-              alt="Adult participating in Q-Minds Midbrain Activation guided blindfold activity"
-              className="h-full w-full object-cover object-center opacity-40"
+              src="/images/q-minds/workshop-hero-awareness.jpg"
+              alt="Adult meditating with guided breathwork, focus, chanting, music and sensory awareness"
+              className="h-full w-full object-cover object-center opacity-45"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#011411]/96 via-[#032620]/90 to-[#021B17]/82" />
+            <div className="absolute inset-0 bg-[#011310]/45" />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#011411]/96 via-[#032620]/88 to-[#021B17]/80" />
             <div className="absolute inset-0 bg-gradient-to-t from-[#021B17] via-transparent to-[#011411]/60" />
           </div>
           <QuantumWaveStream theme="dark" className="opacity-35" />
@@ -209,24 +219,30 @@ export default function QMindsMidbrainActivationLandingPage() {
             <div className="lg:col-span-6">
               <span className="inline-flex items-center gap-2 rounded-full border border-[#FFD875]/50 bg-[#FFC845]/15 px-4 py-1.5 text-[11px] font-extrabold uppercase tracking-widest text-[#FFD875]">
                 <span className="h-2 w-2 rounded-full bg-[#FFD875] animate-pulse" />
-                Q-MINDS FOR ADULTS · MIDBRAIN ACTIVATION
+                Q-MINDS FOR ADULTS · Q-SCHOOL
               </span>
 
-              <h1 className="mt-5 text-3xl font-black uppercase leading-[1.08] tracking-tight text-white [text-shadow:0_4px_24px_rgba(0,0,0,0.6)] sm:text-5xl">
-                WHAT IF YOUR MIND CAN DO{" "}
-                <span className="text-[#2BD6B4]">MORE THAN YOU THINK?</span>
+              <h1 className="mt-5 text-3xl font-black leading-[1.1] tracking-tight text-white [text-shadow:0_4px_24px_rgba(0,0,0,0.65)] sm:text-5xl">
+                Awaken Your Awareness.{" "}
+                <span className="text-[#2BD6B4]">Explore Your Intuition.</span>
               </h1>
 
-              <p className="mt-4 text-lg font-semibold text-[#EAFBF7] sm:text-xl">
-                Explore Your Potential. Expand Your Thinking. Discover New Possibilities.
+              <p className="mt-4 text-lg font-semibold text-[#EAFBF7] [text-shadow:0_2px_12px_rgba(0,0,0,0.6)] sm:text-xl">
+                Heighten your awareness. Sharpen your focus. Discover the possibilities within.
               </p>
 
-              <p className="mt-3 text-sm leading-relaxed text-white/85 sm:text-base">
-                An experiential midbrain activation &amp; conscious learning programme for adults exploring focus, blindfold sensory awareness, observation, imagination and creative thinking.
+              <p className="mt-3 text-sm leading-relaxed text-white/90 sm:text-base">
+                An immersive experiential programme that brings together guided meditation, breathwork, brain exercises and sensory activities to help adults explore concentration, intuition and conscious living.
               </p>
+
+              {/* Programme Highlight Strip */}
+              <div className="mt-5 inline-flex items-center gap-2 rounded-2xl border border-[#2BD6B4]/40 bg-[#032922]/85 px-4 py-2.5 text-xs font-extrabold uppercase tracking-wide text-[#2BD6B4] backdrop-blur-sm sm:text-sm">
+                <Icon name="calendar" size={15} />
+                2-Day Immersive Workshop + 12 Guided Online Classes
+              </div>
 
               {/* Key Workshop Facts Grid */}
-              <div className="mt-6 grid grid-cols-2 gap-3">
+              <div className="mt-5 grid grid-cols-2 gap-3">
                 <div className="rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-sm">
                   <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#2BD6B4]">
                     <Icon name="calendar" size={13} /> Workshop Dates
@@ -241,51 +257,34 @@ export default function QMindsMidbrainActivationLandingPage() {
                 </div>
                 <div className="rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-sm">
                   <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FFD875]">
-                    <Icon name="clock" size={13} /> Duration
-                  </p>
-                  <p className="mt-1 text-sm font-extrabold text-white">2 Days + 12 Weeks</p>
-                </div>
-                <div className="rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-sm">
-                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FFD875]">
                     <Icon name="users" size={13} /> Batch Capacity
                   </p>
                   <p className="mt-1 text-sm font-extrabold text-white">Limited to 20 Adults</p>
                 </div>
-              </div>
-
-              {/* Clarity Call Inclusions Box */}
-              <div className="mt-6 rounded-2xl border border-[#2BD6B4]/30 bg-[#03241E]/80 p-5 backdrop-blur-sm">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#FFD875]">
-                  Your ₹9 Personalised 15-Minute Clarity Call Includes:
-                </p>
-                <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {CLARITY_INCLUDES.map((item) => (
-                    <div key={item} className="flex items-center gap-2 text-xs font-semibold text-white/90">
-                      <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#2BD6B4]/20 text-[#2BD6B4]">
-                        <Icon name="check" size={11} />
-                      </span>
-                      <span>{item}</span>
-                    </div>
-                  ))}
+                <div className="rounded-2xl border border-white/15 bg-white/[0.07] p-3.5 backdrop-blur-sm">
+                  <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#FFD875]">
+                    <Icon name="clock" size={13} /> Clarity Call
+                  </p>
+                  <p className="mt-1 text-sm font-extrabold text-white">15-Min Call @ ₹9</p>
                 </div>
               </div>
 
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <a
+                  href="#clarity-call-form"
+                  className="btn-3d btn-3d-mint inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-xs font-extrabold uppercase tracking-wide text-brand-deep"
+                >
+                  Book Your Clarity Call @ ₹9
+                  <Icon name="arrowRight" size={14} />
+                </a>
+                <a
                   href={WA_URL}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-white shadow-md transition hover:bg-[#1ebe5d]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-5 py-3.5 text-xs font-extrabold uppercase tracking-wide text-white shadow-md transition hover:bg-[#1ebe5d]"
                 >
                   <WhatsAppLogo size={15} />
                   Chat on WhatsApp
-                </a>
-                <a
-                  href="#introducing"
-                  className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-5 py-3 text-xs font-extrabold uppercase tracking-wide text-white transition hover:bg-white/20"
-                >
-                  Explore Programme Details
-                  <Icon name="chevDown" size={14} />
                 </a>
               </div>
             </div>
@@ -297,55 +296,99 @@ export default function QMindsMidbrainActivationLandingPage() {
           </div>
         </section>
 
-        {/* SECTION 02 – INTRODUCING Q-MINDS */}
+        {/* 02 / INTRODUCING Q-MINDS */}
         <section id="introducing" className="container-qs py-16">
-          <div className="mx-auto max-w-4xl rounded-3xl border border-[#CFE3DD] bg-white p-8 text-center shadow-sm sm:p-12">
-            <span className="inline-block rounded-full bg-brand-teal100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-brand-deep">
-              Introducing Q-Minds · Midbrain Activation for Adults
-            </span>
-            <h2 className="mt-3 text-2xl font-black uppercase tracking-tight text-brand-deep sm:text-4xl">
-              YOUR MIND. NEW POSSIBILITIES.
-            </h2>
-            <p className="mx-auto mt-5 max-w-3xl text-base leading-relaxed text-[#334b45] sm:text-lg">
-              Q-Minds by Q-School introduces adults to a unique experiential midbrain activation learning journey through guided activities, conscious awareness and structured developmental practices.
-            </p>
-            <p className="mx-auto mt-3 max-w-2xl text-base font-bold text-brand-teal sm:text-lg">
-              Discover new ways to observe, think, learn and explore.
-            </p>
+          <div className="grid grid-cols-1 items-center gap-8 rounded-3xl border border-[#CFE3DD] bg-white p-6 shadow-sm sm:p-10 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <span className="inline-block rounded-full bg-brand-teal100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-brand-deep">
+                02 · Introducing Q-Minds
+              </span>
+              <h2 className="mt-3 text-2xl font-black tracking-tight text-brand-deep sm:text-4xl">
+                Discover the Power of Conscious Awareness
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-[#334b45]">
+                How often do we hear without truly listening, look without noticing, or move through our day without being fully present? In a world filled with distractions, Q-Minds invites you to slow down and reconnect with yourself.
+              </p>
+              <p className="mt-4 text-base leading-relaxed text-[#334b45]">
+                Through structured activities and guided practices, explore the relationship between your mind, senses and attention. The programme encourages a more mindful approach to everyday experiences, with opportunities for personal reflection and intuitive exploration.
+              </p>
+            </div>
+            <div className="lg:col-span-6">
+              <div className="overflow-hidden rounded-3xl border border-[#CFE3DD] shadow-md">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/images/q-minds/workshop-meditation.jpg"
+                  alt="Group of adults practising calm guided meditation at Q-Minds"
+                  className="aspect-[16/10] w-full object-cover"
+                />
+              </div>
+            </div>
           </div>
         </section>
 
-        {/* SECTION 03 – EXPERIENCE THE DIFFERENCE */}
-        <section id="experience" className="bg-white py-16">
+        {/* 03 / UNDERSTANDING SENSORY AWARENESS */}
+        <section id="sensory-awareness" className="bg-white py-16">
           <div className="container-qs grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
-            <div className="lg:col-span-6">
-              <span className="inline-block rounded-full bg-brand-teal100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-brand-deep">
-                Experience the Difference
-              </span>
-              <h2 className="mt-3 text-2xl font-black uppercase tracking-tight text-brand-deep sm:text-4xl">
-                BEYOND WHAT YOUR EYES CAN SEE.
-              </h2>
-              <p className="mt-4 text-base font-medium text-[#334b45]">
-                Explore guided experiential midbrain activation activities designed around:
-              </p>
-
-              <ul className="mt-5 space-y-3">
-                {EXPERIENCE_POINTS.map((item) => (
-                  <li
-                    key={item}
-                    className="flex items-center gap-3 rounded-2xl border border-[#DFEEE9] bg-[#F6FBF9] px-4 py-3.5 text-sm font-semibold text-brand-ink sm:text-[15px]"
-                  >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-deep text-[#2BD6B4]">
-                      <Icon name="check" size={14} />
+            <div className="order-2 lg:order-1 lg:col-span-6">
+              <div className="overflow-hidden rounded-3xl border border-[#CFE3DD] bg-[#042A24] shadow-lg">
+                <div className="relative aspect-[16/10]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/q-minds/workshop-blindfold-sensory.jpg"
+                    alt="Supervised blindfold-based sensory awareness activity for adults"
+                    className="h-full w-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#021B17]/80 via-transparent to-transparent" />
+                  <div className="absolute bottom-4 left-4 right-4">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#2BD6B4]/20 px-3 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#2BD6B4] backdrop-blur-sm">
+                      <Icon name="eye" size={13} /> Safe, Supervised Sensory Activities
                     </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
+                  </div>
+                </div>
+              </div>
+            </div>
 
-              <div className="mt-7">
+            <div className="order-1 lg:order-2 lg:col-span-6">
+              <span className="inline-block rounded-full bg-brand-teal100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-brand-deep">
+                03 · Understanding Sensory Awareness
+              </span>
+              <h2 className="mt-3 text-2xl font-black tracking-tight text-brand-deep sm:text-4xl">
+                Beyond Everyday Visual Distractions
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-[#334b45]">
+                Our eyes, ears, nose, tongue and skin receive information that the brain interprets. Q-Minds encourages participants to become more attentive to these experiences.
+              </p>
+              <p className="mt-4 text-base leading-relaxed text-[#334b45]">
+                By temporarily reducing visual distractions in selected activities, participants explore other available sensory cues, imagination and inner impressions.
+              </p>
+              <div className="mt-6 rounded-2xl border-l-4 border-brand-teal bg-[#F4FAF8] px-5 py-4">
+                <p className="text-base font-extrabold text-brand-deep">
+                  Observe more consciously. Experience more deeply. Respond more mindfully.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 05 / INTUITION & INNER CONNECTION */}
+        <section id="intuition" className="container-qs py-16">
+          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+            <div className="lg:col-span-6">
+              <span className="inline-block rounded-full bg-[#FFF8E1] px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#8A5A00]">
+                04 · Intuition &amp; Inner Connection
+              </span>
+              <h2 className="mt-3 text-2xl font-black tracking-tight text-brand-deep sm:text-4xl">
+                Listen Within. Observe Consciously.
+              </h2>
+              <p className="mt-4 text-base leading-relaxed text-[#334b45]">
+                Intuition can draw on experience, memory and subconscious pattern recognition. Q-Minds offers a space to explore inner impressions through meditation, visualisation, sensory activities and reflection.
+              </p>
+              <p className="mt-4 text-base leading-relaxed text-[#334b45]">
+                Participants are invited to discover a personal sense of connection and become more attentive to their thoughts and surroundings.
+              </p>
+              <div className="mt-6">
                 <a
-                  href="#clarity-call"
+                  href="#clarity-call-form"
                   className="btn-3d btn-3d-teal inline-flex items-center gap-2 rounded-xl px-6 py-3.5 text-sm font-extrabold uppercase tracking-wide text-white"
                 >
                   Book My Clarity Call @ ₹9
@@ -355,196 +398,49 @@ export default function QMindsMidbrainActivationLandingPage() {
             </div>
 
             <div className="lg:col-span-6">
-              <div className="grid grid-cols-2 gap-4">
-                <div className="col-span-2 overflow-hidden rounded-3xl border border-[#CFE3DD] bg-[#042A24] shadow-md">
-                  <div className="relative aspect-[16/9]">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src="/images/q-minds/adult-sensory-experience.jpg"
-                      alt="Adults participating in a guided blindfold sensory awareness workshop"
-                      className="h-full w-full object-cover opacity-90"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#021B17]/85 via-transparent to-transparent" />
-                    <div className="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#2BD6B4]">
-                          Guided Sensory Experience
-                        </p>
-                        <p className="text-sm font-bold text-white">Blindfold-Based Experiential Learning</p>
-                      </div>
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#2BD6B4] text-[#021B17] shadow-lg">
-                        <Icon name="eye" size={18} />
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div className="overflow-hidden rounded-2xl border border-[#CFE3DD] bg-white shadow-sm">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="overflow-hidden rounded-3xl border border-[#CFE3DD] bg-white shadow-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/images/q-minds/adult-focus-concentration.jpg"
-                    alt="Adult engaged in a focus and concentration workshop activity"
+                    src="/images/q-minds/workshop-breathwork.jpg"
+                    alt="Guided breathwork and mindful awareness session"
                     className="aspect-[4/3] w-full object-cover"
                   />
-                  <p className="px-3.5 py-2.5 text-xs font-bold text-brand-deep">Focus &amp; Concentration</p>
+                  <div className="p-4">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-brand-teal">Breathwork &amp; Presence</p>
+                    <p className="mt-1 text-xs text-[#41564f]">Calming the mind through structured breathing practices.</p>
+                  </div>
                 </div>
-                <div className="overflow-hidden rounded-2xl border border-[#CFE3DD] bg-white shadow-sm">
+                <div className="overflow-hidden rounded-3xl border border-[#CFE3DD] bg-white shadow-sm">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/images/q-minds/adult-observation-perception.jpg"
-                    alt="Adults exploring observation and perception in a Q-Minds workshop"
+                    src="/images/q-minds/workshop-music-session.jpg"
+                    alt="Guided music relaxation and reflection session"
                     className="aspect-[4/3] w-full object-cover"
                   />
-                  <p className="px-3.5 py-2.5 text-xs font-bold text-brand-deep">Observation &amp; Perception</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 04 – WHAT WILL YOU EXPLORE? */}
-        <section id="explore" className="container-qs py-16">
-          <div className="text-center">
-            <span className="inline-block rounded-full bg-brand-teal100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-brand-deep">
-              What Will You Explore?
-            </span>
-            <h2 className="mt-3 text-2xl font-black uppercase tracking-tight text-brand-deep sm:text-4xl">
-              DISCOVER WHAT&apos;S POSSIBLE.
-            </h2>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {EXPLORE_PILLARS.map((p, idx) => (
-              <div
-                key={p.title}
-                className="group rounded-3xl border border-[#CFE3DD] bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:border-brand-teal hover:shadow-lg"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#054038] to-[#0E937E] text-[#2BD6B4] shadow-sm">
-                    <Icon name={p.icon} size={22} />
-                  </span>
-                  <span className="font-mono text-xs font-bold text-[#8AA39C]">0{idx + 1}</span>
-                </div>
-                <h3 className="mt-4 text-base font-extrabold uppercase tracking-tight text-brand-deep">{p.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-[#3a524c]">{p.desc}</p>
-              </div>
-            ))}
-          </div>
-
-          <p className="mx-auto mt-8 max-w-3xl text-center text-base font-semibold text-brand-deep">
-            Discover approaches to thinking beyond familiar patterns and exploring new possibilities.
-          </p>
-        </section>
-
-        {/* SECTION 05 – YOUR LEARNING JOURNEY */}
-        <section id="journey" className="bg-gradient-to-br from-[#032924] via-[#054038] to-[#085A4E] py-16 text-white">
-          <div className="container-qs">
-            <div className="mx-auto max-w-3xl text-center">
-              <span className="inline-block rounded-full border border-[#2BD6B4]/40 bg-[#2BD6B4]/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#2BD6B4]">
-                Your Learning Journey
-              </span>
-              <h2 className="mt-3 text-2xl font-black uppercase tracking-tight sm:text-4xl">
-                2 DAYS OF IMMERSIVE LEARNING. <span className="text-[#FFD875]">12 WEEKS OF CONTINUED DEVELOPMENT.</span>
-              </h2>
-              <p className="mt-4 text-base text-white/85">
-                Q-Minds combines an immersive physical workshop with a structured follow-up learning journey.
-              </p>
-            </div>
-
-            <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
-              <div className="rounded-3xl border border-white/15 bg-white/[0.07] p-7 backdrop-blur-md">
-                <span className="inline-block rounded-full bg-[#2BD6B4]/20 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-[#2BD6B4]">
-                  PHASE 01 – PHYSICAL WORKSHOP
-                </span>
-                <h3 className="mt-4 text-2xl font-extrabold text-white">2-Day Guided Immersion</h3>
-                <p className="mt-2 text-base leading-relaxed text-white/85">
-                  Two days of guided experiential learning at Adyar, Chennai.
-                </p>
-              </div>
-              <div className="rounded-3xl border border-white/15 bg-white/[0.07] p-7 backdrop-blur-md">
-                <span className="inline-block rounded-full bg-[#FFC845]/20 px-3 py-1 text-xs font-extrabold uppercase tracking-wider text-[#FFD875]">
-                  PHASE 02 – FOLLOW-UP CLASSES
-                </span>
-                <h3 className="mt-4 text-2xl font-extrabold text-white">12 Weeks of Continued Growth</h3>
-                <p className="mt-2 text-base leading-relaxed text-white/85">
-                  12 weeks of continued learning through online or offline classes.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-8 rounded-3xl border border-white/15 bg-[#021B17]/60 p-6 backdrop-blur-md">
-              <p className="text-center text-xs font-extrabold uppercase tracking-widest text-[#2BD6B4]">
-                PROGRAMME STRUCTURE
-              </p>
-              <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
-                {PROGRAMME_STRUCTURE.map((s) => (
-                  <div key={s.label} className="rounded-2xl border border-white/10 bg-white/[0.05] p-4 text-center">
-                    <span className="mx-auto flex h-10 w-10 items-center justify-center rounded-xl bg-[#2BD6B4]/15 text-[#2BD6B4]">
-                      <Icon name={s.icon} size={18} />
-                    </span>
-                    <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-white/65">{s.label}</p>
-                    <p className="mt-1 text-lg font-extrabold text-white">{s.value}</p>
+                  <div className="p-4">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-brand-teal">Music &amp; Reflection</p>
+                    <p className="mt-1 text-xs text-[#41564f]">Dedicated one-hour guided music sessions for deep stillness.</p>
                   </div>
-                ))}
+                </div>
               </div>
             </div>
-
-            <div className="mt-8 text-center">
-              <a
-                href="#clarity-call"
-                className="btn-3d btn-3d-mint inline-flex items-center gap-2 rounded-xl px-7 py-4 text-sm font-extrabold uppercase tracking-wide text-brand-deep"
-              >
-                BOOK YOUR CLARITY CALL @ ₹9
-                <Icon name="arrowRight" size={16} />
-              </a>
-            </div>
           </div>
         </section>
 
-        {/* SECTION 06 – WHO IS THIS FOR? */}
-        <section id="who-is-this-for" className="container-qs py-16">
-          <div className="mx-auto max-w-5xl rounded-3xl border border-[#CFE3DD] bg-white p-8 shadow-sm sm:p-12">
-            <div className="text-center">
-              <span className="inline-block rounded-full bg-brand-teal100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-brand-deep">
-                Who Is This For?
-              </span>
-              <h2 className="mt-3 text-2xl font-black uppercase tracking-tight text-brand-deep sm:text-4xl">
-                MAKE TIME TO EXPLORE YOUR OWN POTENTIAL.
-              </h2>
-              <p className="mt-3 text-base font-semibold text-[#41564f]">For adults who want to:</p>
-            </div>
-
-            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {AUDIENCE_POINTS.map((pt) => (
-                <div
-                  key={pt}
-                  className="flex items-start gap-3 rounded-2xl border border-[#DFEEE9] bg-[#F6FBF9] p-4"
-                >
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-teal text-white">
-                    <Icon name="check" size={13} />
-                  </span>
-                  <p className="text-sm font-semibold text-brand-ink sm:text-[15px]">{pt}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* SECTION 07 – BENEFITS OF THE PROGRAMME */}
+        {/* 06 / BENEFITS OF THE PROGRAMME */}
         <section id="benefits" className="bg-white py-16">
           <div className="container-qs">
             <div className="mx-auto max-w-3xl text-center">
               <span className="inline-block rounded-full bg-brand-teal100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-brand-deep">
                 Benefits of the Programme
               </span>
-              <h2 className="mt-3 text-2xl font-black uppercase tracking-tight text-brand-deep sm:text-4xl">
-                AN EXPERIENCE THAT ENCOURAGES YOU TO THINK DIFFERENTLY.
+              <h2 className="mt-3 text-2xl font-black tracking-tight text-brand-deep sm:text-4xl">
+                What You Cultivate Through Q-Minds
               </h2>
-              <p className="mt-3 text-base text-[#3a524c]">
-                Through structured activities and continued participation, Q-Minds explores:
-              </p>
             </div>
 
-            <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
               {BENEFITS.map((b) => (
                 <div
                   key={b.title}
@@ -555,54 +451,88 @@ export default function QMindsMidbrainActivationLandingPage() {
                   >
                     <Icon name={b.icon} size={24} />
                   </span>
-                  <p className="mt-4 text-[15px] font-extrabold text-brand-deep">{b.title}</p>
+                  <h3 className="mt-4 text-[15px] font-extrabold text-brand-deep">{b.title}</h3>
+                  <p className="mt-2 text-xs leading-relaxed text-[#3a524c]">{b.desc}</p>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        {/* SECTION 08 – REAL EXPERIENCES. REAL VOICES. */}
-        <section id="voices" className="container-qs py-16">
-          <div className="mx-auto max-w-3xl text-center">
-            <span className="inline-block rounded-full bg-[#FFF8E1] px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#8A5A00]">
-              Real Experiences. Real Voices.
-            </span>
-            <h2 className="mt-3 text-2xl font-black uppercase tracking-tight text-brand-deep sm:text-4xl">
-              HEAR FROM OUR TRAINERS.
-            </h2>
-            <p className="mt-3 text-base text-[#3a524c]">
-              Discover experiences and perspectives from people associated with Q-Minds.
-            </p>
-          </div>
+        {/* 07 / YOUR LEARNING JOURNEY */}
+        <section id="journey" className="bg-gradient-to-br from-[#032924] via-[#054038] to-[#085A4E] py-16 text-white">
+          <div className="container-qs">
+            <div className="mx-auto max-w-3xl text-center">
+              <span className="inline-block rounded-full border border-[#2BD6B4]/40 bg-[#2BD6B4]/15 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#2BD6B4]">
+                Your Learning Journey
+              </span>
+              <h2 className="mt-3 text-2xl font-black tracking-tight sm:text-4xl">
+                2-Day Immersive Workshop + <span className="text-[#FFD875]">12 Guided Online Classes</span>
+              </h2>
+            </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {TRAINER_VOICES.map((t) => (
-              <div
-                key={t.badge}
-                className="flex flex-col justify-between rounded-3xl border border-[#CFE3DD] bg-white p-6 shadow-sm"
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-[#054038] to-[#0E937E] text-sm font-black text-[#2BD6B4]">
-                      {t.initials}
-                    </span>
-                    <span className="rounded-full bg-[#F1F8F6] px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-brand-teal">
-                      {t.badge}
+            <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-3">
+              {JOURNEY_STEPS.map((step) => (
+                <div
+                  key={step.badge}
+                  className="flex flex-col overflow-hidden rounded-3xl border border-white/15 bg-white/[0.07] backdrop-blur-md"
+                >
+                  <div className="relative aspect-[16/10] overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={step.image} alt={step.alt} className="h-full w-full object-cover" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#03241E]/85 via-transparent to-transparent" />
+                    <span className="absolute left-4 top-4 rounded-full bg-[#FFD875] px-3 py-1 text-[11px] font-black uppercase tracking-wider text-[#021B17]">
+                      {step.badge}
                     </span>
                   </div>
-                  <p className="mt-4 text-sm italic leading-relaxed text-[#334b45]">&ldquo;{t.quote}&rdquo;</p>
+                  <div className="flex-1 p-6">
+                    <h3 className="text-lg font-extrabold text-white">{step.title}</h3>
+                    <p className="mt-2.5 text-sm leading-relaxed text-white/85">{step.desc}</p>
+                  </div>
                 </div>
-                <div className="mt-5 border-t border-[#EEF3F1] pt-3">
-                  <p className="text-xs font-extrabold text-brand-deep">{t.role}</p>
-                  <p className="text-[11px] text-[#6b807b]">Q-School · Q-Minds</p>
-                </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* SECTION 09 – MEET YOUR MENTORS */}
+        {/* 08 / WHO IS THIS FOR? */}
+        <section id="who-is-this-for" className="container-qs py-16">
+          <div className="mx-auto max-w-5xl rounded-3xl border border-[#CFE3DD] bg-white p-8 shadow-sm sm:p-12">
+            <div className="text-center">
+              <span className="inline-block rounded-full bg-brand-teal100 px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-brand-deep">
+                Who Is This For?
+              </span>
+              <h2 className="mt-3 text-2xl font-black tracking-tight text-brand-deep sm:text-4xl">
+                Designed for Curious, Mindful Adults
+              </h2>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              {WHO_IS_THIS_FOR.map((pt) => (
+                <div
+                  key={pt}
+                  className="flex items-start gap-3 rounded-2xl border border-[#DFEEE9] bg-[#F6FBF9] p-4"
+                >
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-teal text-white">
+                    <Icon name="check" size={13} />
+                  </span>
+                  <p className="text-sm font-semibold text-brand-ink">{pt}</p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-8 rounded-2xl border border-[#BFE6DC] bg-[#EEF8F5] p-5 text-center">
+              <p className="text-sm font-bold text-brand-deep sm:text-base">
+                No previous experience in meditation or sensory-based activities is required.
+              </p>
+              <p className="mt-1 text-sm font-semibold text-brand-teal">
+                All you need is curiosity, openness and a willingness to explore.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* MEET YOUR MENTORS (Preserved) */}
         <section id="mentors" className="bg-white py-16">
           <div className="container-qs">
             <div className="mx-auto max-w-3xl text-center">
@@ -647,14 +577,14 @@ export default function QMindsMidbrainActivationLandingPage() {
                   </div>
                 </div>
                 <p className="mt-5 text-sm leading-relaxed text-[#3a524c]">
-                  Experienced Q-Minds facilitator guiding participants step-by-step through the 2-day immersive physical workshop and 12-week structured follow-up classes with personalised attention in a 20-participant batch.
+                  Experienced Q-Minds facilitator guiding participants step-by-step through the 2-day immersive physical workshop and 12 guided online follow-up classes with personalised attention in a 20-participant batch.
                 </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* SECTION 10 – JANUARY 2027 WORKSHOP */}
+        {/* JANUARY 2027 WORKSHOP DETAILS (Preserved) */}
         <section id="workshop" className="container-qs py-16">
           <div className="mx-auto max-w-4xl">
             <div className="text-center">
@@ -687,21 +617,60 @@ export default function QMindsMidbrainActivationLandingPage() {
           </div>
         </section>
 
-        {/* SECTION 12 – INTERACTIVE FAQ */}
-        <QMindsFaqSection />
+        {/* 09 / REGISTRATION & CLARITY CALL BANNER */}
+        <section className="bg-white py-14">
+          <div className="container-qs">
+            <div className="mx-auto max-w-4xl rounded-3xl border border-[#CFE3DD] bg-gradient-to-br from-[#F2FAF7] to-white p-8 text-center shadow-sm sm:p-12">
+              <span className="inline-block rounded-full bg-[#FFF8E1] px-3.5 py-1 text-xs font-extrabold uppercase tracking-wider text-[#8A5A00]">
+                Registration &amp; Clarity Call
+              </span>
+              <h2 className="mt-3 text-2xl font-black tracking-tight text-brand-deep sm:text-4xl">
+                Begin Your Journey of Conscious Exploration
+              </h2>
+              <p className="mx-auto mt-3 max-w-2xl text-base leading-relaxed text-[#334b45]">
+                Give yourself two days to slow down, reconnect with your senses and explore new dimensions of awareness.
+              </p>
+              <p className="mt-4 inline-block rounded-full bg-brand-deep px-4 py-1.5 text-xs font-extrabold tracking-wide text-[#FFD875]">
+                23 &amp; 24 January 2027 &nbsp;|&nbsp; Adyar, Chennai &nbsp;|&nbsp; Limited to 20 adults
+              </p>
+              <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-[#41564f]">
+                Curious about Q-Minds? Book a 15-minute clarity call to understand the workshop, its methodology, follow-up classes and enrolment details.
+              </p>
+              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                <a
+                  href="#clarity-call-form"
+                  className="btn-3d btn-3d-teal inline-flex items-center gap-2 rounded-xl px-7 py-4 text-sm font-extrabold uppercase tracking-wide text-white"
+                >
+                  Book My Clarity Call @ ₹9
+                  <Icon name="arrowRight" size={16} />
+                </a>
+              </div>
+              <p className="mt-3 text-xs font-semibold text-[#5d716b]">
+                ₹9 covers the clarity call only, not the workshop fee.
+              </p>
+            </div>
+          </div>
+        </section>
 
-        {/* FINAL CTA */}
+        {/* 10 / FREQUENTLY ASKED QUESTIONS */}
+        <QMindsFaqSection items={WORKSHOP_FAQS} />
+
+        {/* 11 / FINAL CALL TO ACTION */}
         <section className="bg-gradient-to-r from-[#021B17] via-[#054038] to-[#085A4E] py-16 text-white">
           <div className="container-qs max-w-3xl text-center">
-            <h2 className="text-2xl font-black uppercase tracking-tight sm:text-4xl">
-              YOUR MIND HAS <span className="text-[#2BD6B4]">MORE TO EXPLORE.</span>
+            <h2 className="text-2xl font-black leading-snug tracking-tight sm:text-4xl">
+              Explore your senses.
+              <br />
+              Discover your inner awareness.
+              <br />
+              <span className="text-[#2BD6B4]">Experience the possibilities within.</span>
             </h2>
-            <p className="mt-3 text-base font-medium text-white/90 sm:text-lg">
-              Take the first step. Experience Q-Minds Midbrain Activation for Adults.
+            <p className="mt-4 text-base font-semibold text-white/90 sm:text-lg">
+              Begin your Q-Minds journey today.
             </p>
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <a
-                href="#clarity-call"
+                href="#clarity-call-form"
                 className="btn-3d btn-3d-mint inline-flex items-center gap-2 rounded-xl px-8 py-4 text-sm font-extrabold uppercase tracking-wide text-brand-deep"
               >
                 BOOK YOUR CLARITY CALL @ ₹9
@@ -717,8 +686,11 @@ export default function QMindsMidbrainActivationLandingPage() {
                 WhatsApp +91 99444 54840
               </a>
             </div>
-            <p className="mt-4 text-xs text-white/75">
-              ₹9 is exclusively for clarity-call registration. It is not the workshop fee, an advance payment or an instalment.
+            <p className="mt-5 text-xs font-bold uppercase tracking-wider text-[#FFD875]">
+              23 &amp; 24 January 2027 &nbsp;|&nbsp; Adyar, Chennai &nbsp;|&nbsp; Limited to 20 Adults
+            </p>
+            <p className="mt-2 text-xs text-white/75">
+              ₹9 covers the clarity call only, not the workshop fee.
             </p>
           </div>
         </section>
@@ -773,7 +745,7 @@ export default function QMindsMidbrainActivationLandingPage() {
             <p className="truncate text-[11px] text-white/80">Adyar, Chennai · 20 Adults</p>
           </div>
           <a
-            href="#clarity-call"
+            href="#clarity-call-form"
             className="btn-3d btn-3d-mint shrink-0 rounded-xl px-4 py-2.5 text-xs font-extrabold uppercase text-brand-deep"
           >
             Book @ ₹9
