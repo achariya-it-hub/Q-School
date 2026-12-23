@@ -56,15 +56,34 @@ export function QMindsClarityForm({ id = "clarity-call-form" }: { id?: string })
     const payment = q.get("payment");
     const regId = q.get("regId");
     if (booked === "1" && regId) {
+      const fallbackBooking: ConfirmedBooking = {
+        regId,
+        fullName: q.get("name") || "Participant",
+        parentName: q.get("name") || "Participant",
+        age: q.get("age") || "",
+        studentAge: q.get("age") || "",
+        phone: q.get("phone") || "",
+        location: "Adyar, Chennai",
+        callDate: q.get("date") || "",
+        slot: q.get("slot") || "",
+        amount: 9,
+        status: "Paid",
+        paymentId: q.get("pid") || undefined,
+      };
       fetch(`/api/q-minds/clarity-call?regId=${encodeURIComponent(regId)}`, { cache: "no-store" })
         .then((r) => r.json())
         .then((d) => {
           if (d?.ok && d.booking) {
             setConfirmed(d.booking);
-            setStatus("done");
+          } else {
+            setConfirmed(fallbackBooking);
           }
+          setStatus("done");
         })
-        .catch(() => {});
+        .catch(() => {
+          setConfirmed(fallbackBooking);
+          setStatus("done");
+        });
     } else if (payment === "failed") {
       setPaymentWarning("Payment was cancelled or could not be completed. You can retry your ₹9 clarity call booking below.");
     }
@@ -89,6 +108,7 @@ export function QMindsClarityForm({ id = "clarity-call-form" }: { id?: string })
           slot,
           consent: f.get("consent") === "on",
           website: f.get("website"), // honeypot
+          sourcePath: window.location.pathname,
           ...track,
         }),
       });

@@ -79,6 +79,8 @@ export async function getClarityBookingByTxn(txnid: string): Promise<ClarityCall
 }
 
 export async function createClarityBooking(input: {
+  regId?: string;
+  txnid?: string;
   parentName: string;
   studentName: string;
   studentAge: string;
@@ -91,8 +93,8 @@ export async function createClarityBooking(input: {
   utm?: Record<string, string>;
 }): Promise<ClarityCallBooking> {
   const suffix = randomBytes(3).toString("hex").toUpperCase();
-  const regId = `QM-${new Date().getFullYear()}-${suffix}`;
-  const txnid = `QMCALL_${suffix}_${Date.now().toString().slice(-6)}`;
+  const regId = input.regId || `QM-${new Date().getFullYear()}-${suffix}`;
+  const txnid = input.txnid || `QMCALL_${suffix}_${Date.now().toString().slice(-6)}`;
 
   // Ingest into CRM immediately so the team can follow up even if payment is dropped.
   const displayName =
@@ -150,7 +152,7 @@ export async function createClarityBooking(input: {
 }
 
 /** Best-effort WhatsApp Cloud API + Resend email confirmation when env keys are configured. */
-async function sendConfirmations(b: ClarityCallBooking): Promise<void> {
+export async function sendConfirmations(b: ClarityCallBooking): Promise<void> {
   const msg =
     `THANK YOU! YOUR CLARITY CALL IS BOOKED.\n\n` +
     `Registration ID: ${b.regId}\n` +

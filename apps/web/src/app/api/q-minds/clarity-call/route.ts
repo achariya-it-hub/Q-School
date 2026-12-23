@@ -3,6 +3,7 @@
  *   POST -> validates form, saves Pending booking + CRM lead, initiates Easebuzz ₹9 checkout & returns paymentUrl.
  *   GET ?regId=... -> returns sanitized booking summary for the confirmation screen.
  */
+import { randomBytes } from "crypto";
 import { NextResponse } from "next/server";
 import { ADMISSION_CENTRES } from "@qschool/shared";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
@@ -88,18 +89,36 @@ export async function POST(req: Request) {
     if (v) utm[label] = v;
   }
 
-  const booking = await createClarityBooking({
-    parentName: fullName,
-    studentName,
-    studentAge: age,
-    phone,
-    email,
-    location,
-    centreId: matchedCentre?.id ?? "ad",
-    callDate,
-    slot,
-    utm,
-  });
+  const suffix = randomBytes(3).toString("hex").toUpperCase();
+  const regId = `QM-${new Date().getFullYear()}-${suffix}`;
+  const txnid = `QMCALL_${suffix}_${Date.now().toString().slice(-6)}`;
+
+  const sourcePathRaw = text(body.sourcePath, 80);
+  const referer = req.headers.get("referer") || "";
+  const returnPage =
+    sourcePathRaw.includes("qminds-workshop") || referer.includes("qminds-workshop")
+      ? "qminds-workshop"
+      : "q-minds-for-adults";
+
+  // Best-effort DB + CRM save: never block the ₹9 Easebuzz payment if Postgres is temporarily unavailable.
+  try {
+    await createClarityBooking({
+      regId,
+      txnid,
+      parentName: fullName,
+      studentName,
+      studentAge: age,
+      phone,
+      email,
+      location,
+      centreId: matchedCentre?.id ?? "ad",
+      callDate,
+      slot,
+      utm,
+    });
+  } catch (err) {
+    console.error("[q-minds] createClarityBooking failed (continuing to payment):", err);
+  }
 
   const base = publicBase(req);
 
@@ -107,7 +126,7 @@ export async function POST(req: Request) {
     try {
       const returnUrl = `${base}/api/q-minds/clarity-call/return`;
       const checkout = await initiatePayment({
-        txnid: booking.txnid,
+        txnid,
         amount: 9,
         productinfo: "QMinds Adults Clarity Call",
         firstname: fullName,
@@ -116,12 +135,14 @@ export async function POST(req: Request) {
         surl: returnUrl,
         furl: returnUrl,
         udf: {
-          udf1: booking.regId,
+          udf1: regId,
           udf2: callDate,
           udf3: slot.replace(/[^A-Za-z0-9 ]/g, " ").replace(/\s+/g, " ").trim(),
+          udf4: age.replace(/[^A-Za-z0-9 ]/g, "").slice(0, 10),
+          udf5: returnPage,
         },
       });
-      return NextResponse.json({ ok: true, regId: booking.regId, paymentUrl: checkout.url });
+      return NextResponse.json({ ok: true, regId, paymentUrl: checkout.url });
     } catch (e) {
       return NextResponse.json(
         { error: (e as Error).message || "Could not start the ₹9 payment gateway. Please try again." },
@@ -132,11 +153,11 @@ export async function POST(req: Request) {
 
   // In local dev without Easebuzz keys, allow completing the booking cleanly for testing.
   if (process.env.NODE_ENV !== "production") {
-    await markClarityBookingPaid(booking.txnid, { paymentId: `DEV-${booking.regId}`, mode: "Test" });
+    await markClarityBookingPaid(txnid, { paymentId: `DEV-${regId}`, mode: "Test" }).catch(() => {});
     return NextResponse.json({
       ok: true,
-      regId: booking.regId,
-      paymentUrl: `${base}/q-minds-for-adults?booked=1&regId=${encodeURIComponent(booking.regId)}#clarity-call`,
+      regId,
+      paymentUrl: `${base}/${returnPage}?booked=1&regId=${encodeURIComponent(regId)}#clarity-call`,
     });
   }
 
