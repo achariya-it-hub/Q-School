@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import postgres from "postgres";
 import { DEFAULT_USERS, type SeedUser, type UserRole } from "@/lib/default-users";
 import { DEFAULT_STAFF, type StaffLogin } from "@/lib/default-staff";
 
@@ -15,14 +16,43 @@ export interface DbUser {
   password?: string;
 }
 
-export function isDbConfigured(): boolean {
-  return !!(process.env.DATABASE_URL || process.env.POSTGRES_URL);
+function getDbUrl(): string | null {
+  const url = (
+    process.env.SB_POSTGRES_URL ||
+    process.env.SB_DATABASE_URL ||
+    process.env.SUPABASE_POSTGRES_URL ||
+    process.env.DATABASE_URL ||
+    process.env.POSTGRES_URL
+  )?.trim();
+  return url || null;
 }
 
-function getSql() {
-  const url = (process.env.DATABASE_URL || process.env.POSTGRES_URL)?.trim();
+export function isDbConfigured(): boolean {
+  return !!getDbUrl();
+}
+
+type SqlTag = (strings: TemplateStringsArray, ...values: any[]) => Promise<any[]>;
+
+let cachedUrl: string | null = null;
+let cachedPg: ReturnType<typeof postgres> | null = null;
+
+function getSql(): SqlTag | null {
+  const url = getDbUrl();
   if (!url) return null;
-  return neon(url);
+  if (url.includes(".neon.tech")) {
+    return neon(url) as unknown as SqlTag;
+  }
+  if (!cachedPg || cachedUrl !== url) {
+    cachedUrl = url;
+    cachedPg = postgres(url, {
+      ssl: { rejectUnauthorized: false },
+      max: 5,
+      idle_timeout: 20,
+      connect_timeout: 15,
+      prepare: false,
+    });
+  }
+  return cachedPg as unknown as SqlTag;
 }
 
 let initPromise: Promise<void> | null = null;
@@ -110,12 +140,14 @@ export async function ensureTables(): Promise<boolean> {
         }
 
         // Check if qs_users is empty, seed if so
+        const envAdminPw = (process.env.ADMIN_PASSWORD || "").trim().replace(/^["']|["']$/g, "");
         const userCount = await sql`SELECT COUNT(*)::int as count FROM qs_users;`;
         if (userCount[0]?.count === 0) {
           for (const u of DEFAULT_USERS) {
+            const pw = u.role === "Admin" && envAdminPw ? envAdminPw : (u.password ?? null);
             await sql`
               INSERT INTO qs_users (id, name, email, role, location, centre_id, status, joined, phone, password)
-              VALUES (${u.id}, ${u.name}, ${u.email.toLowerCase()}, ${u.role}, ${u.location ?? null}, ${u.centreId ?? null}, ${u.status}, ${u.joined}, ${u.phone ?? ""}, ${u.password ?? null})
+              VALUES (${u.id}, ${u.name}, ${u.email.toLowerCase()}, ${u.role}, ${u.location ?? null}, ${u.centreId ?? null}, ${u.status}, ${u.joined}, ${u.phone ?? ""}, ${pw})
               ON CONFLICT (email) DO NOTHING;
             `;
           }

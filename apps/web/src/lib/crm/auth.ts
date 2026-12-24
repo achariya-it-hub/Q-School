@@ -92,8 +92,8 @@ export function checkCredentials(email: string, password: string) {
   if (allowedAdminEmails.has(inputEmail)) {
     const changed = checkOverridePassword(inputPw); // set via Profile -> Change password
     if (changed === true) return true;
-    // The real password lives in ADMIN_PASSWORD. On a live server it must be a proper one (10+ characters).
-    if (envPassword && (demo || envPassword.length >= 10) && safeEqual(inputPw, envPassword)) return true;
+    // The real password lives in ADMIN_PASSWORD. On a live server it must be a proper one (8+ characters, not a weak demo password).
+    if (envPassword && (demo || (envPassword.length >= 8 && !isWeakPassword(envPassword))) && safeEqual(inputPw, envPassword)) return true;
     if (demo && (inputPw === "admin123" || inputPw === "adminpassword123" || (!envPassword && inputPw === "admin123"))) return true;
     if (changed === false) return false;
   }
