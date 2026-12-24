@@ -170,9 +170,12 @@ export async function syncLeadSheet(): Promise<SheetSyncResult> {
     res.total = rows.length;
     const seen = await readSynced();
     let changed = false;
+    // Stay well under Vercel's 30s serverless timeout so progress is always persisted in sheet-synced.json.
+    const deadline = Date.now() + 18_000;
     for (const row of rows) {
       if (seen.has(row.id)) { res.already++; continue; }
       if (!row.lead) { res.skipped++; seen.add(row.id); changed = true; continue; }
+      if (Date.now() > deadline) break;
       try {
         const x = await ingestLead(row.lead);
         x.result === "created" ? res.created++ : res.duplicate++;

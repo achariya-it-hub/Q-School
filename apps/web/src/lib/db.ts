@@ -48,8 +48,9 @@ function getSql(): SqlTag | null {
       ssl: { rejectUnauthorized: false },
       max: 5,
       idle_timeout: 20,
-      connect_timeout: 15,
+      connect_timeout: 20,
       prepare: false,
+      onnotice: () => {},
     });
   }
   return cachedPg as unknown as SqlTag;
