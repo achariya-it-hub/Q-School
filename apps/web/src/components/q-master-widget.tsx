@@ -12,7 +12,7 @@ import {
   unlockSpeech,
   type MicSession,
 } from "@/lib/q-master/voice";
-import { QMASTER_LANGUAGES, getLanguageByCode } from "@/lib/q-master/languages";
+import { QMASTER_LANGUAGES, detectBrowserSpeechLang, detectLanguageFromText, getLanguageByCode } from "@/lib/q-master/languages";
 
 interface SupportAction {
   label: string;
@@ -108,7 +108,7 @@ export function QMasterWidget() {
   const [loading, setLoading] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>(() => [initialMessage()]);
   const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
-  const [langCode, setLangCode] = useState<string>("en");
+  const [langCode, setLangCode] = useState<string>("auto");
   const currentLang = getLanguageByCode(langCode);
 
   // Audio AI state (enabled by default so Q-Master replies via voice immediately)
@@ -262,9 +262,9 @@ export function QMasterWidget() {
       });
       const j = await res.json().catch(() => ({}));
       const aiId = `a_${Date.now()}`;
-      const replyLang = typeof j.lang === "string" ? j.lang : langCode;
+      const replyLang = typeof j.lang === "string" && j.lang !== "auto" ? j.lang : (langCode === "auto" ? "en" : langCode);
       const replySpeechLang = typeof j.speechLang === "string" ? j.speechLang : getLanguageByCode(replyLang).speechLang;
-      if (replyLang !== langCode) setLangCode(replyLang);
+      if (replyLang !== "en" && replyLang !== langCode) setLangCode(replyLang);
       const replyText =
         j.reply ||
         j.error ||
@@ -322,12 +322,23 @@ export function QMasterWidget() {
     setSpeakingMsgId(null);
     setListening(true);
     setVoiceReplyOn(true); // Speaking a question automatically enables Audio AI answers
+    const micLocale = langCode === "auto" ? detectBrowserSpeechLang() : currentLang.speechLang;
     micRef.current = startListening({
-      lang: currentLang.speechLang,
-      onInterim: (t) => setQuery(t),
+      lang: micLocale,
+      onInterim: (t) => {
+        setQuery(t);
+        if (langCode === "auto") {
+          const detected = detectLanguageFromText(t, "auto");
+          if (detected.code !== "en" && detected.code !== "auto") setLangCode(detected.code);
+        }
+      },
       onFinal: (finalText) => {
         setListening(false);
         setQuery("");
+        const detected = detectLanguageFromText(finalText, langCode);
+        if (detected.code !== "en" && detected.code !== "auto" && detected.code !== langCode) {
+          setLangCode(detected.code);
+        }
         void handleSend(finalText, true);
       },
       onEnd: () => setListening(false),

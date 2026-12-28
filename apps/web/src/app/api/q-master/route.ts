@@ -7,7 +7,7 @@ import { NextResponse } from "next/server";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
 import { ingestLead } from "@/lib/crm/store";
 import { buildBuiltInReply, retrieveKnowledge, type AgentReply } from "@/lib/q-master/knowledge";
-import { detectLanguageFromText, type QMasterLanguage } from "@/lib/q-master/languages";
+import { detectLanguageFromText, getLanguageByCode, type QMasterLanguage } from "@/lib/q-master/languages";
 
 export const dynamic = "force-dynamic";
 
@@ -53,9 +53,9 @@ async function tryGeminiLlm(
   if (!apiKey) return null;
 
   const langRule =
-    targetLang.code === "en"
-      ? "Reply in clear, friendly English (or match the user's Indian regional language if they wrote in Hinglish/Tanglish/regional language)."
-      : `Reply naturally and fluently in **${targetLang.name} (${targetLang.nativeLabel})**. Keep brand names (Q-School, Q-Minds for Adults, RBIQ, BMIT, Adyar, Chennai) and phone number (+91 99444 54840) clear and accurate.`;
+    targetLang.code === "auto" || targetLang.code === "en"
+      ? "Auto-detect the user's language (English or any Indian regional language, even if spoken/typed in Roman letters like Tanglish/Hinglish/Tenglish/Kanglish). Reply naturally in that SAME language, and prefix the very start of your reply with [[LANG:xx]] where xx is the 2-letter ISO code (en, ta, hi, te, kn, mr, ml, bn, gu, pa, or, ur)."
+      : `Reply naturally and fluently in **${targetLang.name} (${targetLang.nativeLabel})**. Keep brand names (Q-School, Q-Minds for Adults, RBIQ, BMIT, Adyar, Chennai) and phone number (+91 99444 54840) clear and accurate. Prefix the very start of your reply with [[LANG:${targetLang.code}]].`;
 
   const systemInstruction =
     "You are Q-Master, Q-School's official 24/7 AI Support Agent (better, warmer, and more accurate than Haptik).\n" +
@@ -235,8 +235,8 @@ export async function POST(req: Request) {
   }
 
   const pagePath = text(body.pagePath, 120);
-  const requestedLang = text(body.lang, 12) || "en";
-  const targetLang = detectLanguageFromText(message, requestedLang);
+  const requestedLang = text(body.lang, 12) || "auto";
+  let targetLang = detectLanguageFromText(message, requestedLang);
 
   const history: ChatTurn[] = Array.isArray(body.history)
     ? body.history
@@ -274,7 +274,13 @@ export async function POST(req: Request) {
       (await tryGeminiLlm(message, history, contextBlock, targetLang, pagePath)) ||
       (await tryOpenAiLlm(message, history, contextBlock, targetLang, pagePath));
     if (llmText) {
-      finalReply = llmText;
+      const langTag = llmText.match(/^\s*\[\[LANG:([a-z]{2})\]\]\s*/i);
+      if (langTag) {
+        targetLang = getLanguageByCode(langTag[1]);
+        finalReply = llmText.replace(/^\s*\[\[LANG:[a-z]{2}\]\]\s*/i, "").trim();
+      } else {
+        finalReply = llmText;
+      }
       badge = targetLang.code === "en" ? "Q-Master AI · Live" : `Q-Master AI · ${targetLang.nativeLabel}`;
       usedLlm = true;
     }

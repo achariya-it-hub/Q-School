@@ -3,7 +3,7 @@
  */
 
 export interface QMasterLanguage {
-  code: string;        // ISO 639-1 code ("en", "ta", "hi", ...)
+  code: string;        // ISO 639-1 code ("auto", "en", "ta", "hi", ...)
   name: string;        // English name
   nativeLabel: string; // Native script label
   shortLabel: string;  // Compact pill label
@@ -12,6 +12,7 @@ export interface QMasterLanguage {
 }
 
 export const QMASTER_LANGUAGES: QMasterLanguage[] = [
+  { code: "auto", name: "Auto Detect", nativeLabel: "Auto", shortLabel: "Auto", speechLang: "en-IN", greeting: "Ask or speak in any Indian language!" },
   { code: "en", name: "English", nativeLabel: "English", shortLabel: "EN", speechLang: "en-IN", greeting: "Ask or speak anything about Q-School!" },
   { code: "ta", name: "Tamil", nativeLabel: "தமிழ்", shortLabel: "தமிழ்", speechLang: "ta-IN", greeting: "Q-School பற்றி தமிழில் கேளுங்கள் அல்லது பேசுங்கள்!" },
   { code: "hi", name: "Hindi", nativeLabel: "हिन्दी", shortLabel: "हिन्दी", speechLang: "hi-IN", greeting: "Q-School के बारे में हिन्दी में पूछें या बोलें!" },
@@ -27,13 +28,30 @@ export const QMASTER_LANGUAGES: QMasterLanguage[] = [
 ];
 
 export function getLanguageByCode(code?: string): QMasterLanguage {
-  const clean = (code || "en").toLowerCase().trim();
+  const clean = (code || "auto").toLowerCase().trim();
   return QMASTER_LANGUAGES.find((l) => l.code === clean) || QMASTER_LANGUAGES[0];
 }
 
-/** Auto-detect Indian regional language from Unicode script in user input. */
+/** Detect preferred Indian regional speech locale from browser/OS language settings when in Auto mode. */
+export function detectBrowserSpeechLang(): string {
+  if (typeof navigator === "undefined") return "en-IN";
+  const langs = Array.isArray(navigator.languages) && navigator.languages.length
+    ? navigator.languages
+    : [navigator.language || "en-IN"];
+  for (const raw of langs) {
+    const base = String(raw || "").toLowerCase().split("-")[0];
+    const match = QMASTER_LANGUAGES.find((l) => l.code !== "auto" && l.code !== "en" && l.code === base);
+    if (match) return match.speechLang;
+  }
+  return "en-IN";
+}
+
+/** Auto-detect Indian regional language from Unicode script OR common Romanized words (Tanglish, Hinglish, etc.). */
 export function detectLanguageFromText(text: string, fallbackCode = "en"): QMasterLanguage {
   const s = text || "";
+  const effectiveFallback = fallbackCode === "auto" ? "en" : fallbackCode;
+
+  // 1. Native Indian Unicode scripts
   if (/[\u0B80-\u0BFF]/.test(s)) return getLanguageByCode("ta"); // Tamil
   if (/[\u0C00-\u0C7F]/.test(s)) return getLanguageByCode("te"); // Telugu
   if (/[\u0C80-\u0CFF]/.test(s)) return getLanguageByCode("kn"); // Kannada
@@ -44,11 +62,32 @@ export function detectLanguageFromText(text: string, fallbackCode = "en"): QMast
   if (/[\u0B00-\u0B7F]/.test(s)) return getLanguageByCode("or"); // Odia
   if (/[\u0600-\u06FF]/.test(s)) return getLanguageByCode("ur"); // Urdu
   if (/[\u0900-\u097F]/.test(s)) {
-    // Devanagari: prefer Marathi if selected or common Marathi words present, else Hindi
-    if (fallbackCode === "mr" || /\b(आहे|आहेत|कसे|काय|पुणे|बद्दल|माहिती|मराठी)\b/.test(s)) {
+    if (effectiveFallback === "mr" || /\b(आहे|आहेत|कसे|काय|पुणे|बद्दल|माहिती|मराठी)\b/.test(s)) {
       return getLanguageByCode("mr");
     }
     return getLanguageByCode("hi");
   }
-  return getLanguageByCode(fallbackCode);
+
+  // 2. Common Romanized Indian regional phrases (e.g. spoken via en-IN voice recognition)
+  const lower = s.toLowerCase();
+  if (/\b(vanakkam|evlo|evvalavu|irukka|irukku|sollunga|epdi|eppadi|enna|patti|venum|kattanam|tamizh|tamil)\b/.test(lower)) {
+    return getLanguageByCode("ta");
+  }
+  if (/\b(namaste|namaskar|kitna|kitni|kahan|kaha|bataiye|batao|chahiye|kaise|kya\s+hai|mein\s+hai|hindi)\b/.test(lower)) {
+    return getLanguageByCode("hi");
+  }
+  if (/\b(namaskaram|entha|ekkada|cheppandi|ela\s+join|telugu|undi|kavalli)\b/.test(lower)) {
+    return getLanguageByCode("te");
+  }
+  if (/\b(namaskara|elli\s+ide|hegide|hege|yava|kannada|beku|heli)\b/.test(lower)) {
+    return getLanguageByCode("kn");
+  }
+  if (/\b(enthaanu|evide|malayalam|parayu|engane)\b/.test(lower)) {
+    return getLanguageByCode("ml");
+  }
+  if (/\b(kuthe\s+aahe|kasa\s+aahe|marathi|sanga|mahiti)\b/.test(lower)) {
+    return getLanguageByCode("mr");
+  }
+
+  return getLanguageByCode(effectiveFallback);
 }
