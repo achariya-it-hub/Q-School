@@ -5,6 +5,7 @@
  */
 import {
   ADMISSION_CENTRES,
+  COURSES,
   PROGRAMS,
   QSCHOOL_PROGRAMS,
   getProgramForAge,
@@ -163,23 +164,32 @@ export function getKnowledgeBase(): KnowledgeDoc[] {
     {
       id: "rbiq-program",
       category: "RBIQ Program",
-      title: "RBIQ – Whole Brain Development Program",
+      title: "RBIQ – Whole Brain Development Program (All 9 Activities)",
       keywords: [
         "rbiq", "whole brain", "right brain", "left brain", "abacus", "rubik", "rubiks",
         "cube", "cup stacking", "speed reading", "memory", "concentration", "coordination",
-        "cognitive", "problem solving", "brain development",
+        "cognitive", "problem solving", "brain development", "clairaudience", "auditory",
+        "parallel processing", "rope knot", "towel folding", "ambidexterity", "soroban", "anzan",
+        "two handed", "mandala", "9 activities", "nine activities",
       ],
-      summary: "RBIQ combines 9 engaging whole-brain skill-building activities (Abacus, Rubik's Cube, Cup Stacking, Speed Reading, Memory & more) to strengthen focus and problem-solving.",
+      summary: "RBIQ combines 9 structured whole-brain activities: Cup Stacking, Rubik's Cube, Clairaudience, Parallel Processing, Rope Knot, Towel Folding, Abacus, Speed Reading, and Ambidexterity.",
       content:
         "**RBIQ — Whole Brain Development Program (*Unlock Potential. Engineer Brilliance.*)**\n\n" +
-        "RBIQ brings together **9 engaging whole-brain skill-building activities** designed to synchronize Left Brain, Right Brain, and Midbrain functioning:\n\n" +
-        "• **Core Skill Activities:** Abacus, Rubik's Cube, Cup Stacking, Speed Reading, Photographic Memory, Focus & Concentration Drills, Visual-Motor Coordination, and Creative Problem Solving.\n" +
-        "• **Ideal For:** Children aged **6–14** looking to sharpen memory, processing speed, hand-eye coordination, and academic confidence.",
+        "RBIQ brings together **9 engaging whole-brain skill-building activities** that synchronize Left Brain, Right Brain, and Midbrain functioning:\n\n" +
+        "1. **Cup Stacking:** Timed 3-3-3 & 3-6-3 pyramids for hand-eye coordination, speed, and reflex focus.\n" +
+        "2. **Rubik's Cube Solving:** Layer-by-layer spatial algorithms for logical thinking and pattern recognition.\n" +
+        "3. **Clairaudience (Auditory Awareness):** Sound & tonal tracking to strengthen classroom listening and inner calm.\n" +
+        "4. **Parallel Processing:** Dual-pattern sorting & Stroop drills for mental flexibility and divided attention.\n" +
+        "5. **Rope Knot:** Tactile 3D knot challenges for spatial reasoning, fine motor skills, and sequential thinking.\n" +
+        "6. **Towel Folding:** Symmetrical geometric folding for visual-spatial precision and tidy organisation.\n" +
+        "7. **Abacus:** Soroban bead manipulation progressing to Anzan mental math to eliminate math fear.\n" +
+        "8. **Speed Reading:** Peripheral eye-span & phrase capture for faster reading with deep comprehension.\n" +
+        "9. **Ambidexterity:** Mirrored two-handed mandala drawing & non-dominant hand drills to activate both hemispheres.",
       actions: [
         { label: "Explore RBIQ Program", href: "/rbiq", variant: "primary" },
         { label: "Book BMIT Assessment", href: "/#demo", variant: "secondary" },
       ],
-      followUps: ["What is BMIT Assessment?", "What are the program fees?", "Find a centre near me"],
+      followUps: ["What is BMIT Assessment?", "Tell me about Q 5D Framework", "Find a centre near me"],
     },
     {
       id: "bmit-assessment",
@@ -204,25 +214,75 @@ export function getKnowledgeBase(): KnowledgeDoc[] {
       suggestCallback: true,
     },
     {
-      id: "q5d-neosapiens-ecosystem",
-      category: "Methodology & Ecosystem",
-      title: "Q 5D™ XYZTP Framework, Neo Sapiens, Q-Verse & Quantum Habits",
+      id: "q5d-framework-deep",
+      category: "Q 5D™ Framework",
+      title: "The Q 5D™ XYZTP Framework & Intelligence Pillars",
       keywords: [
-        "5d", "q-5d", "xyztp", "framework", "methodology", "pedagogy", "neo sapiens",
-        "q-verse", "qverse", "ecosystem", "quantum habits", "habits", "ai vs hi", "human intelligence",
+        "5d", "q-5d", "q5d", "xyztp", "framework", "dimensions", "conscious", "deep learning",
+        "flow", "peak possibility", "tratak", "memory palace", "loci", "cognitive intelligence",
+        "sensory", "creative intelligence", "methodology", "pedagogy",
       ],
-      summary: "Q-School's signature pedagogy: Q 5D™ XYZTP Framework (5 dimensions from Conscious to Peak Possibility), Neo Sapiens learner model, Quantum Habits, and Q-Verse.",
+      summary: "The Q 5D™ XYZTP Framework develops learners across 5 dimensions: X (Conscious), Y (Deep Learning), Z (Flow & Application), T (Time), and P (Peak Possibility).",
       content:
-        "**Q-School's Signature Methodology & Ecosystem:**\n\n" +
-        "• **Q 5D™ XYZTP Framework:** Five progressive dimensions — *Conscious → Deep Learning → Flow & Application → Time → Peak Possibility*.\n" +
-        "• **Neo Sapiens:** Our vision of a future-ready learner who pairs strong academics with creativity, emotional balance, and clear human values (Human Intelligence alongside AI).\n" +
-        "• **Quantum Habits:** Daily structured micro-habits that build discipline, focus, gratitude, and self-mastery.\n" +
-        "• **Q-Verse & Ecosystem:** Integrated digital learning portal, live classes, progress tracking, and Q-Master AI support.",
+        "**The Q 5D™ XYZTP Framework — One Framework, Five Dimensions:**\n\n" +
+        "• **X — CONSCIOUS (Focus & Understand):** 45-min deep focus stamina, Dual-n-back sensory drills, and Tratak concentration to filter digital noise.\n" +
+        "• **Y — DEEP LEARNING (Practise & Internalise):** Memory palace loci navigation, visual association matrices, and right-brain chunking for 3× long-term recall without rote cramming.\n" +
+        "• **Z — FLOW & APPLICATION (Apply Naturally in Flow):** Inventive STEM & design challenges, lateral logic riddles, and cross-disciplinary builds.\n" +
+        "• **T — TIME (Speed, Fluency & Efficiency):** High-speed mental Q-Maths sprints and Quantum Reading visual sweeps for 3× processing speed with 90%+ comprehension.\n" +
+        "• **P — PEAK POSSIBILITY (Potential in Action):** Neo Sapiens capstone showcases, ethical dilemma circles, and articulate stage leadership.\n\n" +
+        "Built on 3 interconnected pillars: **Cognitive Intelligence**, **Sensory & Perceptual Intelligence**, and **Creative Intelligence**.",
       actions: [
-        { label: "Explore Q 5D™ Framework", href: "/q-5d-framework", variant: "secondary" },
+        { label: "Explore Q 5D™ Framework", href: "/q-5d-framework", variant: "primary" },
         { label: "What Is a Neo Sapiens?", href: "/neo-sapiens", variant: "secondary" },
       ],
-      followUps: ["Tell me about kids programs", "Tell me about RBIQ", "Read Our Story"],
+      followUps: ["What is a Neo Sapiens?", "Tell me about RBIQ", "Book a BMIT Assessment"],
+    },
+    {
+      id: "neo-sapiens-deep",
+      category: "Neo Sapiens",
+      title: "What Is a Neo Sapiens? (8 Traits & 3 Pillars)",
+      keywords: [
+        "neo sapiens", "neosapiens", "traits", "future ready", "global leader", "ai vs hi",
+        "human intelligence", "emotional resilience", "creative thinker", "critical problem solver",
+        "ethical", "olympiad", "stage", "communication", "confidence", "leadership",
+      ],
+      summary: "A Neo Sapiens is a future-ready learner who pairs strong academics with 8 core traits (creativity, critical thinking, resilience, communication, ethics, leadership, global awareness, adaptability).",
+      content:
+        "**What Is a Neo Sapiens?**\n\n" +
+        "A **Neo Sapiens** is a future-ready learner who thrives alongside AI by pairing strong academics with creativity, emotional balance, and clear human values.\n\n" +
+        "**8 Core Neo Sapiens Traits:**\n" +
+        "1. **Creative Thinker** · 2. **Critical Problem Solver** · 3. **Emotionally Resilient** · 4. **Confident Communicator**\n" +
+        "5. **Ethical Decision-Maker** · 6. **Collaborative Leader** · 7. **Globally Aware** · 8. **Future-Ready**\n\n" +
+        "**3 Pillars:** National-Level Academic Excellence (3× faster comprehension & Olympiad readiness), Becoming a Global Leader (stage presence & empathy), and A Sharper Brain in the Age of AI (Human Intelligence over passive AI use).",
+      actions: [
+        { label: "Explore Neo Sapiens", href: "/neo-sapiens", variant: "primary" },
+        { label: "Read Our Story", href: "/our-story", variant: "secondary" },
+      ],
+      followUps: ["Tell me about Q 5D Framework", "What is Gen Alpha learning?", "Book a BMIT Assessment"],
+    },
+    {
+      id: "our-story-gen-alpha",
+      category: "Our Story & Vision",
+      title: "Our Story, 7 Human Capacities, Gen Alpha & Mentors",
+      keywords: [
+        "gen alpha", "generation alpha", "capacities", "attention", "imagination", "judgement",
+        "judgment", "emotional awareness", "self belief", "original thought", "mentors", "coach",
+        "dr arawindhan", "arawindhan", "founder", "chief mentor", "six steps", "6 steps", "how it works",
+        "quantum habits", "q-verse", "qverse", "ecosystem", "online classes", "live classes", "testimonials", "reviews",
+      ],
+      summary: "Q-School develops 7 core capacities for Generation Alpha (Attention, Imagination, Judgement, Emotional Awareness, Self-Belief, Creativity, Original Thought) alongside Quantum Habits & Q-Verse.",
+      content:
+        "**Our Story, 7 Core Capacities & Gen Alpha Ecosystem:**\n\n" +
+        "• **Founder & Chief Mentor:** Founded under the vision of **Dr. J. Arawindhan** (Q-School — A Unit of Divine Grace Foundation), backed by Q-School Certified Mentors.\n" +
+        "• **7 Core Human Capacities Developed:** **Attention** (45-min calm focus), **Imagination** (right-brain visualization), **Judgement** (ethical discernment), **Emotional Awareness** (empathy & self-regulation), **Self-Belief** (stage & inner confidence), **Creativity** (divergent problem-solving), and **Original Thought** (first-principles thinking).\n" +
+        "• **Designed for Gen Alpha:** Digitally native, instantly stimulated, curious explorers, unique learners, and future-driven — guided in small cohorts of max 15 learners.\n" +
+        "• **Quantum Habits & Q-Verse:** Daily micro-habits (*Habit → Practice → Growth*) plus our digital LMS portal, live online classes (`/live`), and courses (`/courses`).",
+      actions: [
+        { label: "Read Our Story", href: "/our-story", variant: "primary" },
+        { label: "Quantum Habits", href: "/quantum-habits", variant: "secondary" },
+        { label: "Q-School Ecosystem", href: "/q-school-ecosystem", variant: "secondary" },
+      ],
+      followUps: ["What kids programs do you offer?", "Where are Q-School centres?", "Book a BMIT Assessment"],
     },
     {
       id: "centres-locations",
@@ -385,7 +445,41 @@ export function getKnowledgeBase(): KnowledgeDoc[] {
     followUps: ["What programs do you offer?", "What are the fees?", "Talk to a counsellor"],
   }));
 
-  return [...staticDocs, ...programDocs, ...faqDocs];
+  // Dynamically add Homepage sections (Why Q-School, How It Works, Testimonials, Courses)
+  const homeExtraDocs: KnowledgeDoc[] = [
+    {
+      id: "home-how-why-testimonials",
+      category: "Why Q-School",
+      title: "How Q-School Works, Why Parents Choose Us & Testimonials",
+      keywords: [
+        "why qschool", "why q-school", "benefits", "how it works", "steps", "reviews",
+        "testimonials", "parent stories", "google rating", "batch size", "small batch",
+        "online", "hybrid", "courses", "live", "certificate", "app", "mobile app",
+      ],
+      summary: `${DEFAULT_HOME.why.title}: ${DEFAULT_HOME.why.body}`,
+      content:
+        `**Why Parents Choose Q-School:**\n` +
+        DEFAULT_HOME.why.items.map((w) => `• **${w.title}:** ${w.body}`).join("\n") +
+        `\n\n**How It Works:**\n` +
+        DEFAULT_HOME.how.steps.map((s, i) => `${i + 1}. **${s.title}:** ${s.body}`).join("\n") +
+        `\n\n**Courses Available (${COURSES.length} Hybrid Tracks):** ` +
+        COURSES.map((c) => `${c.title} (${c.durationHours} hrs, ${c.lessons} lessons)`).join(" · ") +
+        (DEFAULT_HOME.testimonials.items.length
+          ? `\n\n**Parent Stories:**\n` +
+            DEFAULT_HOME.testimonials.items
+              .slice(0, 3)
+              .map((t) => `• *"${t.quote}"* — ${t.who} (${t.city})`)
+              .join("\n")
+          : ""),
+      actions: [
+        { label: "Book BMIT Assessment", href: "/#demo", variant: "primary" },
+        { label: "Explore Courses", href: "/courses", variant: "secondary" },
+      ],
+      followUps: ["What kids programs do you offer?", "Where are Q-School centres?", "Book a BMIT Assessment"],
+    },
+  ];
+
+  return [...staticDocs, ...homeExtraDocs, ...programDocs, ...faqDocs];
 }
 
 /* ───────────────── Hybrid Retrieval & Ranking Engine ───────────────── */

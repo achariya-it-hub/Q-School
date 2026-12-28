@@ -255,9 +255,9 @@ export async function POST(req: Request) {
   // Build deterministic RAG baseline in English
   const baseline: AgentReply = buildBuiltInReply(searchQuery, pagePath);
 
-  // Retrieve top 4 website knowledge chunks to ground any live LLM call
-  const retrieved = retrieveKnowledge(searchQuery, 4);
-  const isOutOfContent = retrieved.length === 0 || retrieved[0].score < 5;
+  // Retrieve top 8 website knowledge chunks across ALL pages (not just FAQs) to ground any live LLM call
+  const retrieved = retrieveKnowledge(searchQuery, 8);
+  const isOutOfContent = retrieved.length === 0 || retrieved[0].score < 3;
   const contextBlock = isOutOfContent
     ? "NO MATCHING Q-SCHOOL WEBSITE CONTENT FOUND FOR THIS QUESTION. Follow Rule 6: politely apologise and ask 'Can I arrange a call with our agent?'"
     : retrieved
