@@ -6,9 +6,7 @@
 import {
   ADMISSION_CENTRES,
   PROGRAMS,
-  QSCHOOL_FEE_SCHEDULE,
   QSCHOOL_PROGRAMS,
-  formatINR,
   getProgramForAge,
 } from "@qschool/shared";
 import { DEFAULT_HOME } from "@/lib/site/home-content";
@@ -40,13 +38,6 @@ const WHATSAPP_FRANCHISE_URL =
 
 function buildCentresSummary(): string {
   return ADMISSION_CENTRES.map((c, i) => `${i + 1}. **${c.name}**`).join("\n");
-}
-
-function buildFeeScheduleSummary(): string {
-  return QSCHOOL_FEE_SCHEDULE.map((f) => {
-    const monthly = f.monthlyFee > 0 ? `${formatINR(f.monthlyFee)}/month or ` : "";
-    return `• **${f.course}** (${f.ageRange}) — ${monthly}${formatINR(f.annualFee)} (${f.basis}). Includes: ${f.includes}.`;
-  }).join("\n");
 }
 
 function buildProgramsOverview(): string {
@@ -149,22 +140,24 @@ export function getKnowledgeBase(): KnowledgeDoc[] {
     {
       id: "fees-and-pricing",
       category: "Fees & Pricing",
-      title: "Q-School Fee Structure & Payment Options",
+      title: "Fee Details — Contact Your Respective Branch",
       keywords: [
         "fee", "fees", "price", "pricing", "cost", "charges", "tuition", "monthly", "annual",
-        "emi", "installment", "instalment", "how much", "payment", "gst", "kit",
+        "emi", "installment", "instalment", "how much", "payment", "gst", "kit", "breakup",
       ],
-      summary: "Transparent age-wise fee schedule from ₹5,250/month (Divya Yoga) to ₹6,500/month (Divya Tratak), plus 1-month Divya Tratak for age 14 at ₹30,000.",
+      summary: "For exact programme fees and payment options, please contact your respective Q-School branch or call/WhatsApp +91 99444 54840.",
       content:
-        "**Q-School Program Fee Schedule (GST-inclusive INR):**\n\n" +
-        buildFeeScheduleSummary() +
-        "\n\n• **Payment Modes:** UPI, Debit/Credit Card, Net Banking, EMI (via Easebuzz / GrayQuest), Bank Transfer, or Cash/Cheque at centres.\n" +
-        "• **Q-Minds for Adults:** ₹9 covers the 15-minute Clarity Call; full workshop enrolment details are shared on the call.",
+        "**Programme Fees & Enrolment Details**\n\n" +
+        "Fee details vary by programme and branch. Please **contact your respective Q-School branch** for the exact fee structure and available payment options.\n\n" +
+        "**Our Centres:**\n" +
+        buildCentresSummary() +
+        "\n\n• **Direct Helpline / WhatsApp:** **+91 99444 54840**\n" +
+        "• You can also tap **Request a Callback** below and the respective branch team will get in touch with you.",
       actions: [
-        { label: "Apply for Admission", href: "/admissions", variant: "primary" },
-        { label: "View Payment Policy", href: "/payment-policy", variant: "secondary" },
+        { label: "View Our Centres", href: "/#centres", variant: "primary" },
+        { label: "WhatsApp +91 99444 54840", href: WHATSAPP_URL, external: true, variant: "whatsapp" },
       ],
-      followUps: ["What is the refund policy?", "Which program fits my child's age?", "Request a callback for fees"],
+      followUps: ["Where are Q-School centres located?", "Book a BMIT Assessment", "Request a callback"],
       suggestCallback: true,
     },
     {
@@ -525,25 +518,21 @@ export function buildBuiltInReply(query: string, pagePath?: string): AgentReply 
     if (ageNum >= 5 && ageNum <= 15) {
       const prog = getProgramForAge(ageNum);
       if (prog) {
-        const feeLine =
-          prog.monthlyFee > 0
-            ? `**${formatINR(prog.monthlyFee)}/month** or **${formatINR(prog.annualFee)}/year**`
-            : `**${formatINR(prog.annualFee)}** (${prog.feeBasis})`;
         return {
           reply:
             `For a **${ageNum}-year-old**, the recommended Q-School track is **${prog.name}** (${prog.ageRange}):\n\n` +
             `• **Focus:** ${prog.description}\n` +
-            `• **Fee Structure:** ${feeLine} *(Includes: ${prog.includes})*\n` +
-            `• **Batch Format:** Small mentor-led batches (max 15 students), 48 classes/year, available at our 9 centres & live online.\n\n` +
+            `• **Batch Format:** Small mentor-led batches (max 15 students), 48 classes/year, available at our 9 centres & live online.\n` +
+            `• **Fees:** Please contact your respective Q-School branch (or call/WhatsApp **+91 99444 54840**) for exact fee details.\n\n` +
             `We recommend starting with a **BMIT Assessment** so our counsellor can map your child's strengths.`,
           badge: "Smart Program Match",
           actions: [
             { label: "Book BMIT Assessment", href: "/#demo", variant: "primary" },
-            { label: "Apply for Admission", href: "/admissions", variant: "secondary" },
+            { label: "View Our Centres", href: "/#centres", variant: "secondary" },
           ],
           followUps: ["Where is my nearest centre?", "What is a BMIT Assessment?", "Request a callback"],
           suggestCallback: true,
-          sources: ["Q-School Fee Schedule & Programs"],
+          sources: ["Q-School Programs"],
         };
       }
     }

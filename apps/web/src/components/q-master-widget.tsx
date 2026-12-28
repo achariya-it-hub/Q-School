@@ -71,7 +71,7 @@ function FormattedText({ text }: { text: string }) {
 
 const WELCOME_TILES = [
   { icon: "🧘", label: "Q-Minds Adults @ ₹9", q: "Tell me about Q-Minds for Adults workshop & ₹9 clarity call" },
-  { icon: "🎓", label: "Kids Programs & Fees", q: "What kids programs and fees do you offer for ages 6–14?" },
+  { icon: "🎓", label: "Kids Programs (Ages 6–14)", q: "What kids programs do you offer for ages 6–14?" },
   { icon: "🧠", label: "RBIQ & BMIT Assessment", q: "Tell me about RBIQ and BMIT Assessment" },
   { icon: "📍", label: "Our 9 Centres", q: "Where are Q-School centres located?" },
   { icon: "🤝", label: "Franchise Partnership", q: "Tell me about Q-School Franchisee Partnership" },
@@ -88,11 +88,11 @@ function initialMessage(): ChatMessage {
     badge: "Q-Master AI · Online 24/7",
     text:
       "Hi! 👋 I'm **Q-Master**, Q-School's AI Support Agent (with **Voice & Audio AI**).\n\n" +
-      "Ask or speak anything about **Q-Minds for Adults (₹9 Clarity Call)**, **Kids Programs (Ages 6–14)**, **RBIQ & BMIT**, **Fees**, **Our 9 Centres**, **Admissions**, or **Franchise Partnerships**.",
+      "Ask or speak anything about **Q-Minds for Adults (₹9 Clarity Call)**, **Kids Programs (Ages 6–14)**, **RBIQ & BMIT**, **Our 9 Centres**, **Admissions**, or **Franchise Partnerships**.",
     time: nowTime(),
     followUps: [
       "Tell me about Q-Minds for Adults",
-      "What are the kids program fees?",
+      "What kids programs do you offer?",
       "Where are Q-School centres?",
     ],
   };

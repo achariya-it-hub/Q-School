@@ -60,7 +60,7 @@ function FormattedText({ text }: { text: string }) {
 
 const SIDEBAR_TOPICS = [
   { group: "Q-Minds for Adults", items: ["Q-Minds Adults Workshop & Jan 2027", "Is ₹9 the workshop fee?", "Why are blindfolds used in Q-Minds?"] },
-  { group: "Kids Programs (Ages 6–14)", items: ["All kids programs & age tracks", "What are the program fees?", "RBIQ Whole Brain Development", "What is a BMIT Assessment?"] },
+  { group: "Kids Programs (Ages 6–14)", items: ["All kids programs & age tracks", "RBIQ Whole Brain Development", "What is a BMIT Assessment?"] },
   { group: "Centres, Admissions & Franchise", items: ["Where are Q-School centres located?", "How do I apply for admissions?", "Q-School Franchisee Partnership"] },
   { group: "Policies & Support", items: ["Payment, Refund & Cancellation Policies", "Contact Q-School Support"] },
 ];
@@ -104,12 +104,12 @@ export default function QMasterPage() {
         "I'm trained on every page of **theqschool.com** and our **Q-Minds for Adults** landing page. Ask or speak anything about:\n" +
         "• **Q-Minds for Adults** (23 & 24 Jan 2027, Adyar, Chennai · ₹9 Clarity Call)\n" +
         "• **Kids Programs (Ages 6–14):** Divya Yoga, Mantra, Mudra, Tratak, **RBIQ** & **BMIT**\n" +
-        "• **Fees, 9 Centres, Admissions, Franchise Partnerships & Policies**\n\n" +
+        "• **9 Centres, Admissions, Franchise Partnerships & Policies**\n\n" +
         "Pick a topic on the left, tap **🎤** to speak, or type your question below!",
       time: nowTime(),
       followUps: [
         "Tell me about Q-Minds for Adults",
-        "What are the kids program fees?",
+        "What kids programs do you offer?",
         "Where are Q-School centres?",
         "Tell me about Franchise Partnership",
       ],
