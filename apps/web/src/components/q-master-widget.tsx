@@ -12,6 +12,7 @@ import {
   unlockSpeech,
   type MicSession,
 } from "@/lib/q-master/voice";
+import { QMASTER_LANGUAGES, getLanguageByCode } from "@/lib/q-master/languages";
 
 interface SupportAction {
   label: string;
@@ -29,6 +30,7 @@ interface ChatMessage {
   followUps?: string[];
   suggestCallback?: boolean;
   feedback?: "up" | "down";
+  speechLang?: string;
   time: string;
 }
 
@@ -106,6 +108,8 @@ export function QMasterWidget() {
   const [loading, setLoading] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>(() => [initialMessage()]);
   const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
+  const [langCode, setLangCode] = useState<string>("en");
+  const currentLang = getLanguageByCode(langCode);
 
   // Audio AI state (enabled by default so Q-Master replies via voice immediately)
   const [voiceReplyOn, setVoiceReplyOn] = useState(true);
@@ -205,7 +209,7 @@ export function QMasterWidget() {
     return null;
   }
 
-  const playAudioForMessage = (msgId: string, text: string) => {
+  const playAudioForMessage = (msgId: string, text: string, speechLang?: string) => {
     if (speakingMsgId === msgId) {
       stopSpeaking();
       setSpeakingMsgId(null);
@@ -213,6 +217,7 @@ export function QMasterWidget() {
     }
     setSpeakingMsgId(msgId);
     speakText(text, {
+      lang: speechLang || currentLang.speechLang,
       onStart: () => setSpeakingMsgId(msgId),
       onEnd: () => setSpeakingMsgId((cur) => (cur === msgId ? null : cur)),
     });
@@ -251,11 +256,15 @@ export function QMasterWidget() {
         body: JSON.stringify({
           message: q,
           pagePath: pathname || "/",
+          lang: langCode,
           history: nextHistory.slice(-6).map((m) => ({ sender: m.sender, text: m.text })),
         }),
       });
       const j = await res.json().catch(() => ({}));
       const aiId = `a_${Date.now()}`;
+      const replyLang = typeof j.lang === "string" ? j.lang : langCode;
+      const replySpeechLang = typeof j.speechLang === "string" ? j.speechLang : getLanguageByCode(replyLang).speechLang;
+      if (replyLang !== langCode) setLangCode(replyLang);
       const replyText =
         j.reply ||
         j.error ||
@@ -268,13 +277,14 @@ export function QMasterWidget() {
         actions: Array.isArray(j.actions) ? j.actions : [],
         followUps: Array.isArray(j.followUps) ? j.followUps : [],
         suggestCallback: Boolean(j.suggestCallback),
+        speechLang: replySpeechLang,
         time: nowTime(),
       };
       setChat((prev) => [...prev, aiMsg]);
 
       // Automatically speak the answer if Audio AI is enabled or the user spoke via Mic
       if ((voiceReplyRef.current || spokenInput) && isTtsSupported()) {
-        playAudioForMessage(aiId, replyText);
+        playAudioForMessage(aiId, replyText, replySpeechLang);
       }
     } catch {
       setChat((prev) => [
@@ -313,6 +323,7 @@ export function QMasterWidget() {
     setListening(true);
     setVoiceReplyOn(true); // Speaking a question automatically enables Audio AI answers
     micRef.current = startListening({
+      lang: currentLang.speechLang,
       onInterim: (t) => setQuery(t),
       onFinal: (finalText) => {
         setListening(false);
@@ -450,6 +461,23 @@ export function QMasterWidget() {
             </div>
 
             <div className="flex items-center gap-1">
+              <select
+                value={langCode}
+                onChange={(e) => {
+                  stopSpeaking();
+                  setSpeakingMsgId(null);
+                  setLangCode(e.target.value);
+                }}
+                aria-label="Select language"
+                title="Choose Indian regional language"
+                className="max-w-[74px] rounded-lg bg-white/15 px-1.5 py-1 text-[10.5px] font-bold text-white outline-none hover:bg-white/25 cursor-pointer"
+              >
+                {QMASTER_LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} className="text-brand-ink bg-white">
+                    {l.nativeLabel}
+                  </option>
+                ))}
+              </select>
               {ttsReady && (
                 <button
                   type="button"
@@ -534,7 +562,7 @@ export function QMasterWidget() {
                       {msg.sender === "ai" && ttsReady && (
                         <button
                           type="button"
-                          onClick={() => playAudioForMessage(msg.id, msg.text)}
+                          onClick={() => playAudioForMessage(msg.id, msg.text, msg.speechLang)}
                           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
                             speakingMsgId === msg.id
                               ? "bg-[#054038] text-[#2BD6B4] animate-pulse"
@@ -782,7 +810,7 @@ export function QMasterWidget() {
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder={listening ? "Listening... speak now" : "Ask or speak to Q-Master..."}
+                placeholder={listening ? `Listening (${currentLang.shortLabel})... speak now` : currentLang.greeting}
                 className="flex-1 rounded-full border border-[#CFE3DD] bg-[#F6FAF9] px-3.5 py-2 text-xs text-brand-ink outline-none focus:border-[#0E937E] focus:bg-white transition"
               />
               <button

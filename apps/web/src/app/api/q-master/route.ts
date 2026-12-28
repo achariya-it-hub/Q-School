@@ -1,12 +1,13 @@
 /**
- * Q-Master AI Support Agent API (server-only).
- *   POST { message, history?, pagePath? } -> Hybrid RAG + optional Gemini/OpenAI LLM grounded in all Q-School website & landing page data.
+ * Q-Master Multilingual AI Support Agent API (server-only).
+ *   POST { message, history?, pagePath?, lang? } -> Hybrid RAG + optional Gemini/OpenAI LLM + All-India regional language support.
  *   POST { action: "callback", name, phone, topic?, centre?, pagePath? } -> Saves lead directly into ERP CRM.
  */
 import { NextResponse } from "next/server";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
 import { ingestLead } from "@/lib/crm/store";
 import { buildBuiltInReply, retrieveKnowledge, type AgentReply } from "@/lib/q-master/knowledge";
+import { detectLanguageFromText, type QMasterLanguage } from "@/lib/q-master/languages";
 
 export const dynamic = "force-dynamic";
 
@@ -17,10 +18,30 @@ interface ChatTurn {
 
 const text = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
 
+/** Lightweight free translation helper for regional queries & replies when no LLM key is configured. */
+async function translateText(input: string, targetLangCode: string, sourceLangCode = "auto"): Promise<string | null> {
+  const clean = input.trim();
+  if (!clean) return clean;
+  try {
+    const url =
+      `https://translate.googleapis.com/translate_a/single?client=gtx` +
+      `&sl=${encodeURIComponent(sourceLangCode)}&tl=${encodeURIComponent(targetLangCode)}&dt=t&q=${encodeURIComponent(clean)}`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(4500), cache: "no-store" });
+    if (!r.ok) return null;
+    const j = await r.json();
+    if (!Array.isArray(j?.[0])) return null;
+    const joined = j[0].map((seg: any) => (Array.isArray(seg) ? String(seg[0] || "") : "")).join("");
+    return joined.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 async function tryGeminiLlm(
   message: string,
   history: ChatTurn[],
   contextBlock: string,
+  targetLang: QMasterLanguage,
   pagePath?: string,
 ): Promise<string | null> {
   const apiKey = (
@@ -31,6 +52,11 @@ async function tryGeminiLlm(
   ).trim();
   if (!apiKey) return null;
 
+  const langRule =
+    targetLang.code === "en"
+      ? "Reply in clear, friendly English (or match the user's Indian regional language if they wrote in Hinglish/Tanglish/regional language)."
+      : `Reply naturally and fluently in **${targetLang.name} (${targetLang.nativeLabel})**. Keep brand names (Q-School, Q-Minds for Adults, RBIQ, BMIT, Adyar, Chennai) and phone number (+91 99444 54840) clear and accurate.`;
+
   const systemInstruction =
     "You are Q-Master, Q-School's official 24/7 AI Support Agent (better, warmer, and more accurate than Haptik).\n" +
     "STRICT RULES:\n" +
@@ -38,7 +64,8 @@ async function tryGeminiLlm(
     "2. Never invent prices, dates, addresses, or medical claims. Never share program fee amounts or breakups — if asked about fees, politely ask them to contact their respective Q-School branch (or +91 99444 54840).\n" +
     "3. For Q-Minds for Adults, always clarify that ₹9 covers the 15-minute clarity call only (not the workshop fee) and that it is a personal development programme, not a medical treatment.\n" +
     "4. Keep answers clear, well-structured with short bullet points and **bold** highlights, and concise (under 180 words unless detailed comparison is requested).\n" +
-    "5. If the user asks something outside Q-School's website knowledge, politely guide them to WhatsApp +91 99444 54840 or info@theqschool.com.\n" +
+    `5. LANGUAGE: ${langRule}\n` +
+    "6. If the user asks something outside Q-School's website knowledge, politely guide them to WhatsApp +91 99444 54840 or info@theqschool.com.\n" +
     (pagePath ? `User is currently viewing page: ${pagePath}\n` : "") +
     `\nVERIFIED Q-SCHOOL WEBSITE KNOWLEDGE:\n${contextBlock}`;
 
@@ -59,7 +86,7 @@ async function tryGeminiLlm(
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: systemInstruction }] },
             contents: [...recent, { role: "user", parts: [{ text: message }] }],
-            generationConfig: { temperature: 0.3, maxOutputTokens: 450 },
+            generationConfig: { temperature: 0.3, maxOutputTokens: 500 },
           }),
         },
       );
@@ -78,14 +105,21 @@ async function tryOpenAiLlm(
   message: string,
   history: ChatTurn[],
   contextBlock: string,
+  targetLang: QMasterLanguage,
   pagePath?: string,
 ): Promise<string | null> {
   const apiKey = (process.env.OPENAI_API_KEY || "").trim();
   if (!apiKey) return null;
 
+  const langRule =
+    targetLang.code === "en"
+      ? "Reply in clear English (or match the user's Indian language)."
+      : `Reply fluently in ${targetLang.name} (${targetLang.nativeLabel}).`;
+
   const systemPrompt =
     "You are Q-Master, Q-School's official 24/7 AI Support Agent. Answer ONLY using the verified Q-School Website Knowledge below. " +
-    "Be warm, concise, and structured with **bold** highlights and bullet points. Never invent prices, dates, or medical claims. " +
+    "Never share program fee amounts or breakups — direct fee enquiries to the respective Q-School branch (+91 99444 54840). " +
+    `Be warm, concise, and structured with **bold** highlights and bullet points. ${langRule} ` +
     (pagePath ? `Current page: ${pagePath}. ` : "") +
     `\n\nVERIFIED Q-SCHOOL WEBSITE KNOWLEDGE:\n${contextBlock}`;
 
@@ -100,7 +134,7 @@ async function tryOpenAiLlm(
       body: JSON.stringify({
         model: process.env.OPENAI_MODEL || "gpt-4o-mini",
         temperature: 0.3,
-        max_tokens: 450,
+        max_tokens: 500,
         messages: [
           { role: "system", content: systemPrompt },
           ...history.slice(-6).map((t) => ({
@@ -184,13 +218,16 @@ export async function POST(req: Request) {
     });
   }
 
-  // 2. Q-Master AI Support Question Answering
+  // 2. Q-Master Multilingual AI Support Question Answering
   const message = text(body.message, 600);
   if (!message) {
     return NextResponse.json({ error: "Message is required" }, { status: 400 });
   }
 
   const pagePath = text(body.pagePath, 120);
+  const requestedLang = text(body.lang, 12) || "en";
+  const targetLang = detectLanguageFromText(message, requestedLang);
+
   const history: ChatTurn[] = Array.isArray(body.history)
     ? body.history
         .slice(-8)
@@ -198,25 +235,51 @@ export async function POST(req: Request) {
         .map((x: any) => ({ sender: x.sender, text: x.text }))
     : [];
 
-  // Build deterministic RAG baseline (provides verified actions, follow-ups, sources, and instant fallback)
-  const baseline: AgentReply = buildBuiltInReply(message, pagePath);
+  // Translate non-English user query to English so RAG retrieval matches 100% accurately across all Indian languages
+  let searchQuery = message;
+  if (targetLang.code !== "en" || /[^\x00-\x7F]/.test(message)) {
+    const translatedQuery = await translateText(message, "en", "auto");
+    if (translatedQuery) searchQuery = translatedQuery;
+  }
+
+  // Build deterministic RAG baseline in English
+  const baseline: AgentReply = buildBuiltInReply(searchQuery, pagePath);
 
   // Retrieve top 4 website knowledge chunks to ground any live LLM call
-  const retrieved = retrieveKnowledge(message, 4);
+  const retrieved = retrieveKnowledge(searchQuery, 4);
   const contextBlock = retrieved
     .map((r, i) => `[${i + 1}] ${r.doc.title} (${r.doc.category})\n${r.doc.content}`)
     .join("\n\n---\n\n");
 
   let finalReply = baseline.reply;
-  let badge = baseline.badge;
+  let finalFollowUps = baseline.followUps;
+  let badge = targetLang.code === "en" ? baseline.badge : `${baseline.badge} · ${targetLang.nativeLabel}`;
 
+  let usedLlm = false;
   if (contextBlock) {
     const llmText =
-      (await tryGeminiLlm(message, history, contextBlock, pagePath)) ||
-      (await tryOpenAiLlm(message, history, contextBlock, pagePath));
+      (await tryGeminiLlm(message, history, contextBlock, targetLang, pagePath)) ||
+      (await tryOpenAiLlm(message, history, contextBlock, targetLang, pagePath));
     if (llmText) {
       finalReply = llmText;
-      badge = "Q-Master AI · Live";
+      badge = targetLang.code === "en" ? "Q-Master AI · Live" : `Q-Master AI · ${targetLang.nativeLabel}`;
+      usedLlm = true;
+    }
+  }
+
+  // Free built-in regional language translation when no external LLM key is set
+  if (!usedLlm && targetLang.code !== "en") {
+    const translatedReply = await translateText(finalReply, targetLang.code, "en");
+    if (translatedReply) {
+      finalReply = translatedReply;
+    }
+    if (finalFollowUps.length > 0) {
+      const joined = finalFollowUps.join(" ||| ");
+      const translatedChips = await translateText(joined, targetLang.code, "en");
+      if (translatedChips) {
+        const split = translatedChips.split(/\s*\|\|\|\s*/).map((s) => s.trim()).filter(Boolean);
+        if (split.length === finalFollowUps.length) finalFollowUps = split;
+      }
     }
   }
 
@@ -224,8 +287,10 @@ export async function POST(req: Request) {
     ok: true,
     reply: finalReply,
     badge,
+    lang: targetLang.code,
+    speechLang: targetLang.speechLang,
     actions: baseline.actions,
-    followUps: baseline.followUps,
+    followUps: finalFollowUps,
     suggestCallback: baseline.suggestCallback,
     sources: baseline.sources,
   });

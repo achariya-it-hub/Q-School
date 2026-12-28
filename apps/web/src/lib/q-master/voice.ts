@@ -54,10 +54,25 @@ export function unlockSpeech(): void {
   } catch {}
 }
 
-function pickBestVoice(): SpeechSynthesisVoice | null {
+function pickBestVoice(targetLang = "en-IN"): SpeechSynthesisVoice | null {
   if (!isTtsSupported()) return null;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
+  const base = targetLang.split("-")[0].toLowerCase();
+
+  // 1. Exact regional Indian language match (e.g. ta-IN, hi-IN, te-IN, kn-IN, mr-IN...)
+  const exactNatural = voices.find(
+    (v) => v.lang.toLowerCase().replace("_", "-") === targetLang.toLowerCase() && /natural|google|heera|neerja|pallavi|valluvar|swara|madhur|shruti|sapna|aarohi|sobhna/i.test(v.name),
+  );
+  if (exactNatural) return exactNatural;
+
+  const exactLang = voices.find((v) => v.lang.toLowerCase().replace("_", "-") === targetLang.toLowerCase());
+  if (exactLang) return exactLang;
+
+  const baseLang = voices.find((v) => v.lang.toLowerCase().startsWith(`${base}-`) || v.lang.toLowerCase() === base);
+  if (baseLang) return baseLang;
+
+  // 2. Fallback to Indian English / natural English
   return (
     voices.find((v) => /en[-_]IN/i.test(v.lang) && /natural|google|heera|neerja|ravi/i.test(v.name)) ||
     voices.find((v) => /en[-_]IN/i.test(v.lang)) ||
@@ -69,7 +84,7 @@ function pickBestVoice(): SpeechSynthesisVoice | null {
 
 /** Split text into <=180-char natural chunks so Chrome never silently drops long utterances. */
 function splitIntoChunks(text: string): string[] {
-  const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const sentences = text.split(/(?<=[.!?।॥])\s+/).filter(Boolean);
   const chunks: string[] = [];
   let cur = "";
   for (const s of sentences) {
@@ -111,7 +126,7 @@ export function stopSpeaking(): void {
 
 export function speakText(
   rawText: string,
-  callbacks?: { onStart?: () => void; onEnd?: () => void },
+  callbacks?: { lang?: string; onStart?: () => void; onEnd?: () => void },
 ): void {
   if (!isTtsSupported()) {
     callbacks?.onEnd?.();
@@ -142,9 +157,10 @@ export function speakText(
     return;
   }
 
+  const targetLang = callbacks?.lang || "en-IN";
   const startPlayback = () => {
     if (mySession !== speakSessionId) return;
-    const voice = pickBestVoice();
+    const voice = pickBestVoice(targetLang);
     let idx = 0;
 
     const speakNext = () => {
@@ -157,7 +173,7 @@ export function speakText(
       try {
         const utter = new SpeechSynthesisUtterance(chunks[idx]);
         if (voice) utter.voice = voice;
-        utter.lang = voice?.lang || "en-IN";
+        utter.lang = targetLang;
         utter.rate = 1.0;
         utter.pitch = 1.0;
         utter.volume = 1.0;
@@ -206,6 +222,7 @@ export interface MicSession {
 }
 
 export function startListening(handlers: {
+  lang?: string;
   onInterim?: (text: string) => void;
   onFinal: (text: string) => void;
   onEnd?: () => void;
@@ -223,7 +240,7 @@ export function startListening(handlers: {
   if (!Ctor) return null;
 
   const rec = new Ctor();
-  rec.lang = "en-IN";
+  rec.lang = handlers.lang || "en-IN";
   rec.interimResults = true;
   rec.maxAlternatives = 1;
   rec.continuous = false;
