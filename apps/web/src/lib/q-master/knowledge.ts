@@ -514,6 +514,13 @@ function tokenize(text: string): string[] {
   return [...expanded];
 }
 
+export function buildFullWebsiteContext(): string {
+  const docs = getKnowledgeBase();
+  return docs
+    .map((d, i) => `[${i + 1}] ${d.title} (${d.category})\n${d.content}`)
+    .join("\n\n---\n\n");
+}
+
 export function retrieveKnowledge(query: string, limit = 4): Array<{ doc: KnowledgeDoc; score: number }> {
   const docs = getKnowledgeBase();
   const qLower = query.toLowerCase().trim();

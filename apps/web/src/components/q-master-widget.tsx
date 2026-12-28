@@ -223,9 +223,11 @@ export function QMasterWidget() {
     });
   };
 
-  const handleSend = async (textToSend?: string, spokenInput = false) => {
+  const handleSend = async (textToSend?: string, spokenInput = false, overrideLangCode?: string) => {
     const q = (textToSend || query).trim();
     if (!q || loading) return;
+
+    const effectiveLang = overrideLangCode || langCode;
 
     unlockSpeech();
     stopSpeaking();
@@ -256,7 +258,7 @@ export function QMasterWidget() {
         body: JSON.stringify({
           message: q,
           pagePath: pathname || "/",
-          lang: langCode,
+          lang: effectiveLang,
           history: nextHistory.slice(-6).map((m) => ({ sender: m.sender, text: m.text })),
         }),
       });
@@ -336,10 +338,9 @@ export function QMasterWidget() {
         setListening(false);
         setQuery("");
         const detected = detectLanguageFromText(finalText, langCode);
-        if (detected.code !== "en" && detected.code !== "auto" && detected.code !== langCode) {
-          setLangCode(detected.code);
-        }
-        void handleSend(finalText, true);
+        const chosenCode = detected.code !== "en" && detected.code !== "auto" ? detected.code : langCode;
+        if (chosenCode !== langCode) setLangCode(chosenCode);
+        void handleSend(finalText, true, chosenCode);
       },
       onEnd: () => setListening(false),
       onError: (msg) => {
@@ -546,6 +547,31 @@ export function QMasterWidget() {
                 ✕
               </button>
             </div>
+          </div>
+
+          {/* 1-Tap Indian Language Bar for Voice & Chat */}
+          <div className="flex items-center gap-1 overflow-x-auto border-b border-[#E2ECE9] bg-[#F2F8F6] px-3 py-1.5">
+            {QMASTER_LANGUAGES.slice(0, 8).map((l) => {
+              const active = langCode === l.code;
+              return (
+                <button
+                  key={l.code}
+                  type="button"
+                  onClick={() => {
+                    stopSpeaking();
+                    setSpeakingMsgId(null);
+                    setLangCode(l.code);
+                  }}
+                  className={`whitespace-nowrap rounded-full px-2.5 py-0.5 text-[10.5px] font-bold transition ${
+                    active
+                      ? "bg-[#054038] text-[#2BD6B4] shadow-xs"
+                      : "bg-white text-[#054038] border border-[#CFE3DD] hover:border-[#0E937E]"
+                  }`}
+                >
+                  {l.shortLabel}
+                </button>
+              );
+            })}
           </div>
 
           {/* Messages */}

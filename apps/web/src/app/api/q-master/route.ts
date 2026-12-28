@@ -6,7 +6,7 @@
 import { NextResponse } from "next/server";
 import { clientIp, rateLimited } from "@/lib/rate-limit";
 import { ingestLead } from "@/lib/crm/store";
-import { buildBuiltInReply, retrieveKnowledge, type AgentReply } from "@/lib/q-master/knowledge";
+import { buildBuiltInReply, buildFullWebsiteContext, retrieveKnowledge, type AgentReply } from "@/lib/q-master/knowledge";
 import { detectLanguageFromText, getLanguageByCode, type QMasterLanguage } from "@/lib/q-master/languages";
 
 export const dynamic = "force-dynamic";
@@ -98,7 +98,11 @@ async function tryGeminiLlm(
             generationConfig: { temperature: 0.3, maxOutputTokens: 500 },
           }),
         });
-        if (!r.ok) continue;
+        if (!r.ok) {
+          const errTxt = await r.text().catch(() => "");
+          console.warn(`[q-master] Gemini ${model} HTTP ${r.status}:`, errTxt.slice(0, 200));
+          continue;
+        }
         const j = await r.json();
         const out = j?.candidates?.[0]?.content?.parts?.[0]?.text;
         if (typeof out === "string" && out.trim()) return out.trim();
@@ -255,17 +259,14 @@ export async function POST(req: Request) {
   // Build deterministic RAG baseline in English
   const baseline: AgentReply = buildBuiltInReply(searchQuery, pagePath);
 
-  // Retrieve top 8 website knowledge chunks across ALL pages (not just FAQs) to ground any live LLM call
-  const retrieved = retrieveKnowledge(searchQuery, 8);
-  const isOutOfContent = retrieved.length === 0 || retrieved[0].score < 3;
-  const contextBlock = isOutOfContent
-    ? "NO MATCHING Q-SCHOOL WEBSITE CONTENT FOUND FOR THIS QUESTION. Follow Rule 6: politely apologise and ask 'Can I arrange a call with our agent?'"
-    : retrieved
-        .map((r, i) => `[${i + 1}] ${r.doc.title} (${r.doc.category})\n${r.doc.content}`)
-        .join("\n\n---\n\n");
+  // Always give Gemini/OpenAI the FULL Q-School website knowledge pack so questions in ANY Indian regional
+  // language (Tamil, Hindi, Telugu, Kannada, Marathi, Malayalam, etc. — including voice transcripts) are
+  // understood natively without relying on English keyword pre-filtering.
+  const contextBlock = buildFullWebsiteContext();
 
   let finalReply = baseline.reply;
   let finalFollowUps = baseline.followUps;
+  let finalSuggestCallback = baseline.suggestCallback;
   let badge = targetLang.code === "en" ? baseline.badge : `${baseline.badge} · ${targetLang.nativeLabel}`;
 
   let usedLlm = false;
@@ -282,15 +283,18 @@ export async function POST(req: Request) {
         finalReply = llmText;
       }
       badge = targetLang.code === "en" ? "Q-Master AI · Live" : `Q-Master AI · ${targetLang.nativeLabel}`;
+      if (/callback|arrange a call|agent|counsellor|branch|sorry/i.test(finalReply)) {
+        finalSuggestCallback = true;
+      }
       usedLlm = true;
     }
   }
 
-  // Free built-in regional language translation when no external LLM key is set
-  if (!usedLlm && targetLang.code !== "en") {
-    const translatedReply = await translateText(finalReply, targetLang.code, "en");
-    if (translatedReply) {
-      finalReply = translatedReply;
+  // Translate follow-up chips to the user's regional language when needed
+  if (targetLang.code !== "en") {
+    if (!usedLlm) {
+      const translatedReply = await translateText(finalReply, targetLang.code, "en");
+      if (translatedReply) finalReply = translatedReply;
     }
     if (finalFollowUps.length > 0) {
       const joined = finalFollowUps.join(" ||| ");
@@ -310,7 +314,7 @@ export async function POST(req: Request) {
     speechLang: targetLang.speechLang,
     actions: baseline.actions,
     followUps: finalFollowUps,
-    suggestCallback: baseline.suggestCallback,
+    suggestCallback: finalSuggestCallback,
     sources: baseline.sources,
   });
 }

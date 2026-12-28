@@ -165,9 +165,11 @@ export default function QMasterPage() {
     });
   };
 
-  const handleSend = async (overrideQuery?: string, spokenInput = false) => {
+  const handleSend = async (overrideQuery?: string, spokenInput = false, overrideLangCode?: string) => {
     const q = (overrideQuery || query).trim();
     if (!q || loading) return;
+
+    const effectiveLang = overrideLangCode || langCode;
 
     unlockSpeech();
     stopSpeaking();
@@ -201,7 +203,7 @@ export default function QMasterPage() {
         body: JSON.stringify({
           message: q,
           pagePath: "/q-master",
-          lang: langCode,
+          lang: effectiveLang,
           history: nextHistory.slice(-6).map((m) => ({ sender: m.sender, text: m.text })),
         }),
       });
@@ -271,10 +273,9 @@ export default function QMasterPage() {
         setListening(false);
         setQuery("");
         const detected = detectLanguageFromText(finalText, langCode);
-        if (detected.code !== "en" && detected.code !== "auto" && detected.code !== langCode) {
-          setLangCode(detected.code);
-        }
-        void handleSend(finalText, true);
+        const chosenCode = detected.code !== "en" && detected.code !== "auto" ? detected.code : langCode;
+        if (chosenCode !== langCode) setLangCode(chosenCode);
+        void handleSend(finalText, true, chosenCode);
       },
       onEnd: () => setListening(false),
       onError: (msg) => {
