@@ -4,6 +4,14 @@ import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import {
+  isSttSupported,
+  isTtsSupported,
+  speakText,
+  startListening,
+  stopSpeaking,
+  type MicSession,
+} from "@/lib/q-master/voice";
 
 interface SupportAction {
   label: string;
@@ -61,6 +69,18 @@ const nowTime = () => new Date().toLocaleTimeString([], { hour: "2-digit", minut
 export default function QMasterPage() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
+  const [activeTopic, setActiveTopic] = useState<string>("");
+  const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
+
+  // Audio AI state
+  const [voiceReplyOn, setVoiceReplyOn] = useState(false);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [ttsReady, setTtsReady] = useState(false);
+  const [sttReady, setSttReady] = useState(false);
+  const micRef = useRef<MicSession | null>(null);
+
+  // Callback state
   const [showCallback, setShowCallback] = useState(false);
   const [cbName, setCbName] = useState("");
   const [cbPhone, setCbPhone] = useState("");
@@ -74,12 +94,12 @@ export default function QMasterPage() {
       sender: "ai",
       badge: "Q-Master AI Support · 24/7",
       text:
-        "Welcome to **Q-Master AI Support**! 👋\n\n" +
-        "I'm trained on every page of **theqschool.com** and our **Q-Minds for Adults** landing page. Ask me anything about:\n" +
+        "Welcome to **Q-Master AI Support** (with **Voice & Audio AI**)! 👋\n\n" +
+        "I'm trained on every page of **theqschool.com** and our **Q-Minds for Adults** landing page. Ask or speak anything about:\n" +
         "• **Q-Minds for Adults** (23 & 24 Jan 2027, Adyar, Chennai · ₹9 Clarity Call)\n" +
         "• **Kids Programs (Ages 6–14):** Divya Yoga, Mantra, Mudra, Tratak, **RBIQ** & **BMIT**\n" +
         "• **Fees, 9 Centres, Admissions, Franchise Partnerships & Policies**\n\n" +
-        "Pick a topic on the left or type your question below!",
+        "Pick a topic on the left, tap **🎤** to speak, or type your question below!",
       time: nowTime(),
       followUps: [
         "Tell me about Q-Minds for Adults",
@@ -90,17 +110,69 @@ export default function QMasterPage() {
     },
   ]);
 
+  const chatPanelRef = useRef<HTMLElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (scrollRef.current) scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-  }, [chat, loading, showCallback]);
+  const msgRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const callbackRef = useRef<HTMLFormElement>(null);
 
-  const handleSend = async (overrideQuery?: string) => {
+  useEffect(() => {
+    setTtsReady(isTtsSupported());
+    setSttReady(isSttSupported());
+    if (isTtsSupported()) window.speechSynthesis.getVoices();
+    return () => {
+      stopSpeaking();
+      micRef.current?.stop();
+    };
+  }, []);
+
+  // Automatically scroll smoothly right to the currently selected question
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      if (showCallback && callbackRef.current) {
+        callbackRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+      }
+      if (activeQuestionId && msgRefs.current[activeQuestionId]) {
+        msgRefs.current[activeQuestionId]?.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (scrollRef.current) {
+        scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [chat, loading, activeQuestionId, showCallback]);
+
+  const playAudioForMessage = (msgId: string, text: string) => {
+    if (speakingMsgId === msgId) {
+      stopSpeaking();
+      setSpeakingMsgId(null);
+      return;
+    }
+    setSpeakingMsgId(msgId);
+    speakText(text, {
+      onStart: () => setSpeakingMsgId(msgId),
+      onEnd: () => setSpeakingMsgId((cur) => (cur === msgId ? null : cur)),
+    });
+  };
+
+  const handleSend = async (overrideQuery?: string, spokenInput = false) => {
     const q = (overrideQuery || query).trim();
     if (!q || loading) return;
 
-    const userMsg: ChatMessage = { id: `u_${Date.now()}`, sender: "user", text: q, time: nowTime() };
+    stopSpeaking();
+    setSpeakingMsgId(null);
+
+    if (overrideQuery) {
+      setActiveTopic(overrideQuery);
+      // On mobile/tablet, smoothly bring the chat workspace into view when clicking a sidebar topic
+      if (typeof window !== "undefined" && window.innerWidth < 1024) {
+        chatPanelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+
+    const userId = `u_${Date.now()}`;
+    const userMsg: ChatMessage = { id: userId, sender: "user", text: q, time: nowTime() };
     const nextHistory = [...chat, userMsg];
+    setActiveQuestionId(userId);
     setChat(nextHistory);
     setQuery("");
     setLoading(true);
@@ -116,12 +188,14 @@ export default function QMasterPage() {
         }),
       });
       const j = await res.json().catch(() => ({}));
+      const aiId = `a_${Date.now()}`;
+      const replyText = j.reply || j.error || "Please try again or WhatsApp **+91 99444 54840**.";
       setChat((prev) => [
         ...prev,
         {
-          id: `a_${Date.now()}`,
+          id: aiId,
           sender: "ai",
-          text: j.reply || j.error || "Please try again or WhatsApp **+91 99444 54840**.",
+          text: replyText,
           badge: j.badge || "Q-Master AI Support",
           actions: Array.isArray(j.actions) ? j.actions : [],
           followUps: Array.isArray(j.followUps) ? j.followUps : [],
@@ -129,6 +203,10 @@ export default function QMasterPage() {
           time: nowTime(),
         },
       ]);
+
+      if ((voiceReplyOn || spokenInput) && isTtsSupported()) {
+        playAudioForMessage(aiId, replyText);
+      }
     } catch {
       setChat((prev) => [
         ...prev,
@@ -143,6 +221,28 @@ export default function QMasterPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const toggleMic = () => {
+    if (listening) {
+      micRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    stopSpeaking();
+    setSpeakingMsgId(null);
+    setListening(true);
+    setVoiceReplyOn(true);
+    micRef.current = startListening({
+      onInterim: (t) => setQuery(t),
+      onFinal: (finalText) => {
+        setListening(false);
+        setQuery("");
+        void handleSend(finalText, true);
+      },
+      onEnd: () => setListening(false),
+      onError: () => setListening(false),
+    });
   };
 
   const handleCallbackSubmit = async (e: React.FormEvent) => {
@@ -174,10 +274,12 @@ export default function QMasterPage() {
       setShowCallback(false);
       setCbName("");
       setCbPhone("");
+      const cbId = `cb_${Date.now()}`;
+      setActiveQuestionId(cbId);
       setChat((prev) => [
         ...prev,
         {
-          id: `cb_${Date.now()}`,
+          id: cbId,
           sender: "ai",
           badge: "Callback Scheduled ✓",
           text: j.reply,
@@ -185,6 +287,9 @@ export default function QMasterPage() {
           time: nowTime(),
         },
       ]);
+      if (voiceReplyOn && isTtsSupported()) {
+        playAudioForMessage(cbId, j.reply);
+      }
     } catch {
       setCbError("Network error. Please try again.");
     } finally {
@@ -209,11 +314,11 @@ export default function QMasterPage() {
               </div>
               <div>
                 <h1 className="text-lg font-black leading-tight">Q-Master AI Support</h1>
-                <p className="text-xs text-[#2BD6B4] font-semibold">24/7 Website &amp; Program Concierge</p>
+                <p className="text-xs text-[#2BD6B4] font-semibold">24/7 Chat &amp; Audio AI Concierge</p>
               </div>
             </div>
             <p className="mt-3 text-xs text-white/80 leading-relaxed">
-              Instant, accurate answers grounded in Q-School&apos;s programs, fees, 9 centres, Q-Minds for Adults workshop, franchise opportunities, and official policies.
+              Instant text and voice answers grounded in Q-School&apos;s programs, fees, 9 centres, Q-Minds for Adults workshop, franchise opportunities, and official policies.
             </p>
             <div className="mt-4 flex flex-wrap gap-2">
               <button
@@ -239,36 +344,76 @@ export default function QMasterPage() {
             {SIDEBAR_TOPICS.map((sec) => (
               <div key={sec.group} className="space-y-1.5">
                 <p className="text-[11px] font-extrabold text-[#0E937E]">{sec.group}</p>
-                {sec.items.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    onClick={() => handleSend(item)}
-                    className="block w-full rounded-xl border border-[#E6F0ED] bg-[#F8FCFB] px-3 py-2 text-left text-xs font-semibold text-brand-ink hover:border-[#0E937E] hover:bg-[#EAF6F2] transition"
-                  >
-                    {item}
-                  </button>
-                ))}
+                {sec.items.map((item) => {
+                  const selected = activeTopic === item;
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => handleSend(item)}
+                      className={`block w-full rounded-xl border px-3 py-2 text-left text-xs font-semibold transition ${
+                        selected
+                          ? "border-[#054038] bg-[#054038] text-white shadow-xs"
+                          : "border-[#E6F0ED] bg-[#F8FCFB] text-brand-ink hover:border-[#0E937E] hover:bg-[#EAF6F2]"
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  );
+                })}
               </div>
             ))}
           </div>
         </aside>
 
         {/* Right Full Chat Workspace */}
-        <section className="lg:col-span-8 flex flex-col min-h-[600px] max-h-[78vh] rounded-3xl border border-[#CFE3DD] bg-white shadow-sm overflow-hidden">
+        <section
+          ref={chatPanelRef}
+          className="lg:col-span-8 flex flex-col min-h-[600px] max-h-[78vh] rounded-3xl border border-[#CFE3DD] bg-white shadow-sm overflow-hidden scroll-mt-4"
+        >
           <div className="flex items-center justify-between border-b border-[#E2ECE9] px-5 py-3.5 bg-[#FAFDFC]">
             <div className="flex items-center gap-2">
               <span className="h-2.5 w-2.5 rounded-full bg-[#25D366]" />
-              <span className="text-sm font-extrabold text-[#054038]">Live Q-Master Conversation</span>
+              <span className="text-sm font-extrabold text-[#054038]">
+                {speakingMsgId ? "🔊 Q-Master is speaking..." : listening ? "🎤 Listening to your question..." : "Live Q-Master Conversation"}
+              </span>
             </div>
-            <Link href="/" className="text-xs font-bold text-[#0E937E] hover:underline">
-              ← Back to Website
-            </Link>
+            <div className="flex items-center gap-2">
+              {ttsReady && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !voiceReplyOn;
+                    setVoiceReplyOn(next);
+                    if (!next) {
+                      stopSpeaking();
+                      setSpeakingMsgId(null);
+                    }
+                  }}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-extrabold transition ${
+                    voiceReplyOn
+                      ? "bg-[#054038] text-[#2BD6B4]"
+                      : "bg-[#EFF7F5] text-[#054038] border border-[#CFE3DD] hover:bg-[#DFF1EC]"
+                  }`}
+                >
+                  {voiceReplyOn ? "🔊 Auto Audio AI: ON" : "🔇 Auto Audio AI: OFF"}
+                </button>
+              )}
+              <Link href="/" onClick={() => stopSpeaking()} className="text-xs font-bold text-[#0E937E] hover:underline">
+                ← Website
+              </Link>
+            </div>
           </div>
 
-          <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#F7FAF9]">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto p-5 space-y-4 bg-[#F7FAF9] scroll-smooth">
             {chat.map((msg) => (
-              <div key={msg.id} className={`flex gap-3 ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
+              <div
+                key={msg.id}
+                ref={(el) => {
+                  msgRefs.current[msg.id] = el;
+                }}
+                className={`flex gap-3 scroll-mt-4 ${msg.sender === "user" ? "justify-end" : "justify-start"}`}
+              >
                 {msg.sender === "ai" && (
                   <div className="h-8 w-8 rounded-full bg-[#054038] flex items-center justify-center p-1.5 shrink-0 mt-1">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -278,14 +423,29 @@ export default function QMasterPage() {
                 <div
                   className={`max-w-[85%] rounded-3xl px-4 py-3.5 text-xs sm:text-sm ${
                     msg.sender === "user"
-                      ? "bg-[#054038] text-white rounded-br-sm shadow-sm"
+                      ? `bg-[#054038] text-white rounded-br-sm shadow-sm ${activeQuestionId === msg.id ? "ring-2 ring-[#2BD6B4]/60" : ""}`
                       : "bg-white text-brand-ink border border-[#DCEAE5] rounded-bl-sm shadow-xs"
                   }`}
                 >
                   {msg.badge && (
-                    <span className="mb-2 inline-block rounded-lg bg-[#E6F7F3] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B6B5C]">
-                      {msg.badge}
-                    </span>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="inline-block rounded-lg bg-[#E6F7F3] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-[#0B6B5C]">
+                        {msg.badge}
+                      </span>
+                      {msg.sender === "ai" && ttsReady && (
+                        <button
+                          type="button"
+                          onClick={() => playAudioForMessage(msg.id, msg.text)}
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                            speakingMsgId === msg.id
+                              ? "bg-[#054038] text-[#2BD6B4] animate-pulse"
+                              : "bg-[#F0F7F5] text-[#054038] hover:bg-[#D7F0EB]"
+                          }`}
+                        >
+                          {speakingMsgId === msg.id ? "⏹ Stop Audio" : "🔊 Listen"}
+                        </button>
+                      )}
+                    </div>
                   )}
                   <FormattedText text={msg.text} />
 
@@ -312,6 +472,7 @@ export default function QMasterPage() {
                           <Link
                             key={idx}
                             href={act.href}
+                            onClick={() => stopSpeaking()}
                             className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold transition ${cls}`}
                           >
                             {act.label} →
@@ -339,6 +500,7 @@ export default function QMasterPage() {
 
             {showCallback && (
               <form
+                ref={callbackRef}
                 onSubmit={handleCallbackSubmit}
                 className="max-w-md rounded-2xl border border-[#0E937E]/40 bg-white p-4 shadow-sm space-y-3"
               >
@@ -410,19 +572,34 @@ export default function QMasterPage() {
             </div>
           )}
 
-          {/* Input Bar */}
+          {/* Input Bar with Mic */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
               handleSend();
             }}
-            className="flex items-center gap-2.5 border-t border-[#E2ECE9] bg-white p-3.5"
+            className="flex items-center gap-2 border-t border-[#E2ECE9] bg-white p-3.5"
           >
+            {sttReady && (
+              <button
+                type="button"
+                onClick={toggleMic}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border text-base transition ${
+                  listening
+                    ? "border-red-400 bg-red-500 text-white animate-pulse shadow-sm"
+                    : "border-[#CFE3DD] bg-[#F6FAF9] text-[#054038] hover:bg-[#E6F4F0]"
+                }`}
+                title={listening ? "Stop listening" : "Speak your question (Audio AI)"}
+                aria-label="Speak your question"
+              >
+                🎤
+              </button>
+            )}
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ask Q-Master about programs, fees, Q-Minds ₹9 call, centres, franchise..."
+              placeholder={listening ? "Listening... speak your question now" : "Ask or speak to Q-Master about programs, fees, Q-Minds ₹9 call, centres..."}
               className="flex-1 rounded-2xl border border-[#CFE3DD] bg-[#F6FAF9] px-4 py-3 text-xs sm:text-sm text-brand-ink outline-none focus:border-[#0E937E] focus:bg-white transition"
             />
             <button

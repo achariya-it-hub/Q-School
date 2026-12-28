@@ -3,6 +3,14 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import {
+  isSttSupported,
+  isTtsSupported,
+  speakText,
+  startListening,
+  stopSpeaking,
+  type MicSession,
+} from "@/lib/q-master/voice";
 
 interface SupportAction {
   label: string;
@@ -78,8 +86,8 @@ function initialMessage(): ChatMessage {
     sender: "ai",
     badge: "Q-Master AI · Online 24/7",
     text:
-      "Hi! 👋 I'm **Q-Master**, Q-School's AI Support Agent.\n\n" +
-      "Ask me anything about **Q-Minds for Adults (₹9 Clarity Call)**, **Kids Programs (Ages 6–14)**, **RBIQ & BMIT**, **Fees**, **Our 9 Centres**, **Admissions**, or **Franchise Partnerships**.",
+      "Hi! 👋 I'm **Q-Master**, Q-School's AI Support Agent (with **Voice & Audio AI**).\n\n" +
+      "Ask or speak anything about **Q-Minds for Adults (₹9 Clarity Call)**, **Kids Programs (Ages 6–14)**, **RBIQ & BMIT**, **Fees**, **Our 9 Centres**, **Admissions**, or **Franchise Partnerships**.",
     time: nowTime(),
     followUps: [
       "Tell me about Q-Minds for Adults",
@@ -96,6 +104,15 @@ export function QMasterWidget() {
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [chat, setChat] = useState<ChatMessage[]>(() => [initialMessage()]);
+  const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
+
+  // Audio AI state
+  const [voiceReplyOn, setVoiceReplyOn] = useState(false);
+  const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
+  const [listening, setListening] = useState(false);
+  const [ttsReady, setTtsReady] = useState(false);
+  const [sttReady, setSttReady] = useState(false);
+  const micRef = useRef<MicSession | null>(null);
 
   // Inline callback capture state
   const [showCallback, setShowCallback] = useState(false);
@@ -106,6 +123,21 @@ export function QMasterWidget() {
   const [cbError, setCbError] = useState("");
 
   const scrollRef = useRef<HTMLDivElement>(null);
+  const msgRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const callbackRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    setTtsReady(isTtsSupported());
+    setSttReady(isSttSupported());
+    // Pre-warm voices list in Chrome/Edge
+    if (isTtsSupported()) {
+      window.speechSynthesis.getVoices();
+    }
+    return () => {
+      stopSpeaking();
+      micRef.current?.stop();
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -129,19 +161,34 @@ export function QMasterWidget() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) setOpen(false);
+      if (e.key === "Escape" && open) {
+        stopSpeaking();
+        setSpeakingMsgId(null);
+        setOpen(false);
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open]);
 
+  // Automatically scroll smoothly right to the currently selected question (so both question + top of AI answer are in focus)
   useEffect(() => {
-    if (open && scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [chat, loading, showCallback, open]);
+    if (!open) return;
+    const raf = requestAnimationFrame(() => {
+      if (showCallback && callbackRef.current) {
+        callbackRef.current.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        return;
+      }
+      if (activeQuestionId && msgRefs.current[activeQuestionId]) {
+        msgRefs.current[activeQuestionId]?.scrollIntoView({ behavior: "smooth", block: "start" });
+      } else if (scrollRef.current) {
+        scrollRef.current.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [chat, loading, activeQuestionId, showCallback, open]);
 
-  // Hide floating widget on dedicated Q-Master page, focused campaign landing pages, or when dismissed
+  // Hide floating widget on dedicated Q-Master page, focused campaign landing pages, admin, or when dismissed
   if (
     pathname === "/q-master" ||
     pathname?.startsWith("/qminds-workshop") ||
@@ -152,22 +199,40 @@ export function QMasterWidget() {
     return null;
   }
 
-  const handleSend = async (textToSend?: string) => {
+  const playAudioForMessage = (msgId: string, text: string) => {
+    if (speakingMsgId === msgId) {
+      stopSpeaking();
+      setSpeakingMsgId(null);
+      return;
+    }
+    setSpeakingMsgId(msgId);
+    speakText(text, {
+      onStart: () => setSpeakingMsgId(msgId),
+      onEnd: () => setSpeakingMsgId((cur) => (cur === msgId ? null : cur)),
+    });
+  };
+
+  const handleSend = async (textToSend?: string, spokenInput = false) => {
     const q = (textToSend || query).trim();
     if (!q || loading) return;
+
+    stopSpeaking();
+    setSpeakingMsgId(null);
 
     if (/request\s+a\s+(franchise\s+)?callback|call\s*me\s*back/i.test(q)) {
       setShowCallback(true);
       setCbTopic(q.toLowerCase().includes("franchise") ? "Franchise Partnership" : "Admissions / Programme Enquiry");
     }
 
+    const userId = `u_${Date.now()}`;
     const userMsg: ChatMessage = {
-      id: `u_${Date.now()}`,
+      id: userId,
       sender: "user",
       text: q,
       time: nowTime(),
     };
     const nextHistory = [...chat, userMsg];
+    setActiveQuestionId(userId);
     setChat(nextHistory);
     setQuery("");
     setLoading(true);
@@ -183,13 +248,15 @@ export function QMasterWidget() {
         }),
       });
       const j = await res.json().catch(() => ({}));
+      const aiId = `a_${Date.now()}`;
+      const replyText =
+        j.reply ||
+        j.error ||
+        "I couldn't process that right now. Please chat with our team on WhatsApp at **+91 99444 54840**.";
       const aiMsg: ChatMessage = {
-        id: `a_${Date.now()}`,
+        id: aiId,
         sender: "ai",
-        text:
-          j.reply ||
-          j.error ||
-          "I couldn't process that right now. Please chat with our team on WhatsApp at **+91 99444 54840**.",
+        text: replyText,
         badge: j.badge || "Q-Master AI Support",
         actions: Array.isArray(j.actions) ? j.actions : [],
         followUps: Array.isArray(j.followUps) ? j.followUps : [],
@@ -197,6 +264,11 @@ export function QMasterWidget() {
         time: nowTime(),
       };
       setChat((prev) => [...prev, aiMsg]);
+
+      // Automatically speak the answer if Audio AI is enabled or the user spoke via Mic
+      if ((voiceReplyOn || spokenInput) && isTtsSupported()) {
+        playAudioForMessage(aiId, replyText);
+      }
     } catch {
       setChat((prev) => [
         ...prev,
@@ -219,6 +291,28 @@ export function QMasterWidget() {
     } finally {
       setLoading(false);
     }
+  };
+
+  const toggleMic = () => {
+    if (listening) {
+      micRef.current?.stop();
+      setListening(false);
+      return;
+    }
+    stopSpeaking();
+    setSpeakingMsgId(null);
+    setListening(true);
+    setVoiceReplyOn(true); // Speaking a question automatically enables Audio AI answers
+    micRef.current = startListening({
+      onInterim: (t) => setQuery(t),
+      onFinal: (finalText) => {
+        setListening(false);
+        setQuery("");
+        void handleSend(finalText, true);
+      },
+      onEnd: () => setListening(false),
+      onError: () => setListening(false),
+    });
   };
 
   const handleCallbackSubmit = async (e: React.FormEvent) => {
@@ -250,10 +344,12 @@ export function QMasterWidget() {
       setShowCallback(false);
       setCbName("");
       setCbPhone("");
+      const cbId = `cb_${Date.now()}`;
+      setActiveQuestionId(cbId);
       setChat((prev) => [
         ...prev,
         {
-          id: `cb_${Date.now()}`,
+          id: cbId,
           sender: "ai",
           badge: "Callback Scheduled ✓",
           text: j.reply,
@@ -261,6 +357,9 @@ export function QMasterWidget() {
           time: nowTime(),
         },
       ]);
+      if (voiceReplyOn && isTtsSupported()) {
+        playAudioForMessage(cbId, j.reply);
+      }
     } catch {
       setCbError("Network error. Please try again.");
     } finally {
@@ -294,7 +393,7 @@ export function QMasterWidget() {
             </span>
             <div className="text-left leading-tight">
               <p className="text-[13px] font-extrabold tracking-wide">Q-Master AI</p>
-              <p className="text-[10px] font-medium text-[#2BD6B4]">24/7 Instant Support</p>
+              <p className="text-[10px] font-medium text-[#2BD6B4]">24/7 Voice &amp; Chat Support</p>
             </div>
           </button>
 
@@ -303,6 +402,7 @@ export function QMasterWidget() {
             onClick={(e) => {
               e.preventDefault();
               e.stopPropagation();
+              stopSpeaking();
               setDismissed(true);
               setOpen(false);
               try {
@@ -331,14 +431,40 @@ export function QMasterWidget() {
               </div>
               <div>
                 <p className="text-sm font-extrabold leading-tight">Q-Master AI Support</p>
-                <p className="text-[10.5px] font-medium text-[#2BD6B4]">Online · Instant Website &amp; Program Answers</p>
+                <p className="text-[10.5px] font-medium text-[#2BD6B4]">
+                  {speakingMsgId ? "🔊 Speaking answer..." : listening ? "🎤 Listening..." : "Online · Chat & Audio AI"}
+                </p>
               </div>
             </div>
 
             <div className="flex items-center gap-1">
+              {ttsReady && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !voiceReplyOn;
+                    setVoiceReplyOn(next);
+                    if (!next) {
+                      stopSpeaking();
+                      setSpeakingMsgId(null);
+                    }
+                  }}
+                  className={`rounded-lg px-2 py-1 text-[10.5px] font-bold transition ${
+                    voiceReplyOn
+                      ? "bg-[#2BD6B4] text-[#03221E]"
+                      : "bg-white/10 text-white/90 hover:bg-white/20"
+                  }`}
+                  title={voiceReplyOn ? "Auto Audio AI is ON (click to mute)" : "Turn ON Auto Audio AI voice answers"}
+                >
+                  {voiceReplyOn ? "🔊 ON" : "🔇 Audio"}
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
+                  stopSpeaking();
+                  setSpeakingMsgId(null);
+                  setActiveQuestionId(null);
                   setChat([initialMessage()]);
                   setShowCallback(false);
                 }}
@@ -349,6 +475,7 @@ export function QMasterWidget() {
               </button>
               <Link
                 href="/q-master"
+                onClick={() => stopSpeaking()}
                 className="rounded-lg bg-white/10 px-2 py-1 text-[10.5px] font-bold text-white/90 hover:bg-white/20 transition"
                 title="Open full screen"
               >
@@ -356,7 +483,11 @@ export function QMasterWidget() {
               </Link>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => {
+                  stopSpeaking();
+                  setSpeakingMsgId(null);
+                  setOpen(false);
+                }}
                 className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 hover:bg-red-500 text-white transition text-xs font-bold"
                 title="Minimize"
                 aria-label="Minimize Q-Master"
@@ -367,20 +498,42 @@ export function QMasterWidget() {
           </div>
 
           {/* Messages */}
-          <div ref={scrollRef} className="flex-1 overflow-y-auto bg-[#F7FAF9] p-3.5 space-y-3">
+          <div ref={scrollRef} className="flex-1 overflow-y-auto bg-[#F7FAF9] p-3.5 space-y-3 scroll-smooth">
             {chat.map((msg) => (
-              <div key={msg.id} className={`flex flex-col ${msg.sender === "user" ? "items-end" : "items-start"}`}>
+              <div
+                key={msg.id}
+                ref={(el) => {
+                  msgRefs.current[msg.id] = el;
+                }}
+                className={`flex flex-col scroll-mt-3 ${msg.sender === "user" ? "items-end" : "items-start"}`}
+              >
                 <div
-                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[12.5px] ${
+                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[12.5px] transition ${
                     msg.sender === "user"
-                      ? "bg-[#054038] text-white rounded-br-sm shadow-sm"
+                      ? `bg-[#054038] text-white rounded-br-sm shadow-sm ${activeQuestionId === msg.id ? "ring-2 ring-[#2BD6B4]/60" : ""}`
                       : "bg-white text-brand-ink border border-[#DCEAE5] rounded-bl-sm shadow-[0_2px_10px_rgba(5,64,56,0.05)]"
                   }`}
                 >
                   {msg.badge && (
-                    <span className="mb-1.5 inline-block rounded-md bg-[#E6F7F3] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#0B6B5C]">
-                      {msg.badge}
-                    </span>
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="inline-block rounded-md bg-[#E6F7F3] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#0B6B5C]">
+                        {msg.badge}
+                      </span>
+                      {msg.sender === "ai" && ttsReady && (
+                        <button
+                          type="button"
+                          onClick={() => playAudioForMessage(msg.id, msg.text)}
+                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold transition ${
+                            speakingMsgId === msg.id
+                              ? "bg-[#054038] text-[#2BD6B4] animate-pulse"
+                              : "bg-[#F0F7F5] text-[#054038] hover:bg-[#D7F0EB]"
+                          }`}
+                          title={speakingMsgId === msg.id ? "Stop audio" : "Listen to this answer"}
+                        >
+                          {speakingMsgId === msg.id ? "⏹ Stop" : "🔊 Listen"}
+                        </button>
+                      )}
+                    </div>
                   )}
                   <FormattedText text={msg.text} />
 
@@ -408,7 +561,10 @@ export function QMasterWidget() {
                           <Link
                             key={idx}
                             href={act.href}
-                            onClick={() => setOpen(false)}
+                            onClick={() => {
+                              stopSpeaking();
+                              setOpen(false);
+                            }}
                             className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${cls}`}
                           >
                             {act.label} →
@@ -491,6 +647,7 @@ export function QMasterWidget() {
             {/* Inline Callback Capture Card */}
             {showCallback && (
               <form
+                ref={callbackRef}
                 onSubmit={handleCallbackSubmit}
                 className="rounded-2xl border border-[#0E937E]/40 bg-white p-3.5 shadow-sm space-y-2.5"
               >
@@ -571,14 +728,14 @@ export function QMasterWidget() {
             </div>
           )}
 
-          {/* Input Bar */}
+          {/* Input Bar with Voice Mic + Callback */}
           <div className="border-t border-[#E2ECE9] bg-white p-2.5">
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 handleSend();
               }}
-              className="flex items-center gap-2"
+              className="flex items-center gap-1.5"
             >
               <button
                 type="button"
@@ -588,11 +745,26 @@ export function QMasterWidget() {
               >
                 📞
               </button>
+              {sttReady && (
+                <button
+                  type="button"
+                  onClick={toggleMic}
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full border text-sm transition ${
+                    listening
+                      ? "border-red-400 bg-red-500 text-white animate-pulse shadow-sm"
+                      : "border-[#CFE3DD] bg-[#F6FAF9] text-[#054038] hover:bg-[#E6F4F0]"
+                  }`}
+                  title={listening ? "Stop listening" : "Speak your question (Audio AI)"}
+                  aria-label="Speak your question"
+                >
+                  🎤
+                </button>
+              )}
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Ask anything about Q-School..."
+                placeholder={listening ? "Listening... speak now" : "Ask or speak to Q-Master..."}
                 className="flex-1 rounded-full border border-[#CFE3DD] bg-[#F6FAF9] px-3.5 py-2 text-xs text-brand-ink outline-none focus:border-[#0E937E] focus:bg-white transition"
               />
               <button
