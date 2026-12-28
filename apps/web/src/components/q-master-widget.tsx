@@ -115,6 +115,7 @@ export function QMasterWidget() {
   }, [voiceReplyOn]);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [micError, setMicError] = useState("");
   const [ttsReady, setTtsReady] = useState(false);
   const [sttReady, setSttReady] = useState(false);
   const micRef = useRef<MicSession | null>(null);
@@ -301,6 +302,7 @@ export function QMasterWidget() {
 
   const toggleMic = () => {
     unlockSpeech();
+    setMicError("");
     if (listening) {
       micRef.current?.stop();
       setListening(false);
@@ -318,7 +320,10 @@ export function QMasterWidget() {
         void handleSend(finalText, true);
       },
       onEnd: () => setListening(false),
-      onError: () => setListening(false),
+      onError: (msg) => {
+        setListening(false);
+        setMicError(msg);
+      },
     });
   };
 
@@ -737,6 +742,12 @@ export function QMasterWidget() {
 
           {/* Input Bar with Voice Mic + Callback */}
           <div className="border-t border-[#E2ECE9] bg-white p-2.5">
+            {micError && (
+              <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800">
+                <span>{micError}</span>
+                <button type="button" onClick={() => setMicError("")} className="font-bold">✕</button>
+              </div>
+            )}
             <form
               onSubmit={(e) => {
                 e.preventDefault();

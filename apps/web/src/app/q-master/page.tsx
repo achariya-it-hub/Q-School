@@ -81,6 +81,7 @@ export default function QMasterPage() {
   }, [voiceReplyOn]);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
+  const [micError, setMicError] = useState("");
   const [ttsReady, setTtsReady] = useState(false);
   const [sttReady, setSttReady] = useState(false);
   const micRef = useRef<MicSession | null>(null);
@@ -231,6 +232,7 @@ export default function QMasterPage() {
 
   const toggleMic = () => {
     unlockSpeech();
+    setMicError("");
     if (listening) {
       micRef.current?.stop();
       setListening(false);
@@ -248,7 +250,10 @@ export default function QMasterPage() {
         void handleSend(finalText, true);
       },
       onEnd: () => setListening(false),
-      onError: () => setListening(false),
+      onError: (msg) => {
+        setListening(false);
+        setMicError(msg);
+      },
     });
   };
 
@@ -580,6 +585,12 @@ export default function QMasterPage() {
           )}
 
           {/* Input Bar with Mic */}
+          {micError && (
+            <div className="mx-3.5 mt-2 flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800">
+              <span>{micError}</span>
+              <button type="button" onClick={() => setMicError("")} className="font-bold">✕</button>
+            </div>
+          )}
           <form
             onSubmit={(e) => {
               e.preventDefault();

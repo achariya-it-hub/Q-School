@@ -212,7 +212,7 @@ export function startListening(handlers: {
   onError?: (reason: string) => void;
 }): MicSession | null {
   if (!isSttSupported()) {
-    handlers.onError?.("Voice input is not supported in this browser.");
+    handlers.onError?.("Voice input is not supported in this browser. Please use Chrome or Edge.");
     return null;
   }
   const w = window as unknown as {
@@ -229,37 +229,63 @@ export function startListening(handlers: {
   rec.continuous = false;
 
   let finalText = "";
+  let latestInterim = "";
   let delivered = false;
+  let hadError = false;
+
+  const deliver = () => {
+    if (delivered) return;
+    const text = (finalText.trim() || latestInterim.trim()).trim();
+    if (text) {
+      delivered = true;
+      handlers.onFinal(text);
+    }
+  };
+
   rec.onresult = (event: any) => {
+    let f = "";
     let interim = "";
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const transcript = event.results[i][0]?.transcript || "";
-      if (event.results[i].isFinal) {
-        finalText += (finalText ? " " : "") + transcript;
+    for (let i = 0; i < event.results.length; i++) {
+      const res = event.results[i];
+      const transcript = res[0]?.transcript || "";
+      if (res.isFinal) {
+        f += (f ? " " : "") + transcript;
       } else {
-        interim += transcript;
+        interim += (interim ? " " : "") + transcript;
       }
     }
-    if (interim) handlers.onInterim?.(interim.trim());
+    if (f) finalText = f;
+    latestInterim = interim;
+    const live = (finalText + (interim ? " " + interim : "")).trim();
+    if (live) handlers.onInterim?.(live);
   };
 
   rec.onerror = (e: any) => {
-    handlers.onError?.(e?.error || "mic-error");
+    hadError = true;
+    const code = String(e?.error || "mic-error");
+    if (code === "not-allowed" || code === "service-not-allowed") {
+      handlers.onError?.("Microphone permission is blocked. Click the lock/mic icon in your browser address bar to allow it.");
+    } else if (code === "no-speech") {
+      handlers.onError?.("No speech detected. Tap the mic and speak clearly.");
+    } else if (code === "audio-capture") {
+      handlers.onError?.("No microphone found. Please check your device mic settings.");
+    } else if (code === "network") {
+      handlers.onError?.("Voice recognition needs an active internet connection in Chrome/Edge.");
+    } else if (code !== "aborted") {
+      handlers.onError?.(`Voice input error (${code}). Please try again.`);
+    }
     handlers.onEnd?.();
   };
 
   rec.onend = () => {
-    const trimmed = finalText.trim();
-    if (trimmed && !delivered) {
-      delivered = true;
-      handlers.onFinal(trimmed);
-    }
+    if (!hadError) deliver();
     handlers.onEnd?.();
   };
 
   try {
     rec.start();
   } catch {
+    handlers.onError?.("Could not start microphone. Please allow mic access and try again.");
     handlers.onEnd?.();
     return null;
   }
