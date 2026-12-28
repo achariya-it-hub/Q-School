@@ -173,6 +173,11 @@ export default function QMasterPage() {
     stopSpeaking();
     setSpeakingMsgId(null);
 
+    if (/request\s+a\s+(franchise\s+)?callback|call\s*me\s*back|arrange\s+a\s+call/i.test(q)) {
+      setShowCallback(true);
+      setCbTopic(q.toLowerCase().includes("franchise") ? "Franchise Partnership" : "Admissions / Programme Enquiry");
+    }
+
     if (overrideQuery) {
       setActiveTopic(overrideQuery);
       // On mobile/tablet, smoothly bring the chat workspace into view when clicking a sidebar topic

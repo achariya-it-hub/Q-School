@@ -231,7 +231,7 @@ export function QMasterWidget() {
     stopSpeaking();
     setSpeakingMsgId(null);
 
-    if (/request\s+a\s+(franchise\s+)?callback|call\s*me\s*back/i.test(q)) {
+    if (/request\s+a\s+(franchise\s+)?callback|call\s*me\s*back|arrange\s+a\s+call/i.test(q)) {
       setShowCallback(true);
       setCbTopic(q.toLowerCase().includes("franchise") ? "Franchise Partnership" : "Admissions / Programme Enquiry");
     }

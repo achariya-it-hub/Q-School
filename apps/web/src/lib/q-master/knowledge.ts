@@ -594,28 +594,23 @@ export function buildBuiltInReply(query: string, pagePath?: string): AgentReply 
     };
   }
 
-  // 5. Helpful guided fallback (never a dead-end!)
+  // 5. Out-of-content polite apology + offer to arrange a call with an agent
   return {
     reply:
-      "I want to make sure you get the exact answer you need! Here's what I can help you with right away:\n\n" +
-      "• **Q-Minds for Adults:** 2-Day Workshop (23 & 24 Jan 2027, Adyar, Chennai) + 12 Online Classes — Clarity Call @ **₹9**\n" +
-      "• **Kids Programs (Ages 6–14):** Divya Yoga, Mantra, Mudra, Tratak, **RBIQ** & **BMIT Assessment**\n" +
-      "• **9 Centres across 7 Cities + Live Online**\n" +
-      "• **Franchise Partnerships**, **Fees**, & **Policies**\n\n" +
-      "You can pick a topic below, request an instant callback, or chat with our team on WhatsApp (**+91 99444 54840**).",
+      "I'm sorry, I don't have information on that topic right now. 😔\n\n" +
+      "**Can I arrange a call with our agent** so they can assist you personally?\n\n" +
+      "Just tap **Yes, arrange a call** or **📞 Request Callback** below and our team will get in touch with you shortly, or reach us on WhatsApp at **+91 99444 54840**.",
     badge: "Q-Master AI Support",
     actions: [
       { label: "WhatsApp +91 99444 54840", href: WHATSAPP_URL, external: true, variant: "whatsapp" },
-      { label: "Q-Minds Adults @ ₹9", href: "/qminds-workshop", variant: "primary" },
-      { label: "Book BMIT Assessment", href: "/#demo", variant: "secondary" },
     ],
     followUps: [
+      "Yes, arrange a call with an agent",
       "Tell me about Q-Minds for Adults",
-      "What are the kids program fees?",
+      "What kids programs do you offer?",
       "Where are Q-School centres?",
-      "How do I apply for a Franchise?",
     ],
     suggestCallback: true,
-    sources: ["Q-School Support Guide"],
+    sources: ["Q-School Support"],
   };
 }

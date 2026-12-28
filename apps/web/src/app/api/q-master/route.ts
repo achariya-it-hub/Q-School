@@ -65,7 +65,7 @@ async function tryGeminiLlm(
     "3. For Q-Minds for Adults, always clarify that ₹9 covers the 15-minute clarity call only (not the workshop fee) and that it is a personal development programme, not a medical treatment.\n" +
     "4. Keep answers clear, well-structured with short bullet points and **bold** highlights, and concise (under 180 words unless detailed comparison is requested).\n" +
     `5. LANGUAGE: ${langRule}\n` +
-    "6. If the user asks something outside Q-School's website knowledge, politely guide them to WhatsApp +91 99444 54840 or info@theqschool.com.\n" +
+    "6. OUT-OF-CONTENT RULE: If the user's question is NOT covered by the verified Q-School Website Knowledge below (or is an unrelated topic), do NOT guess or answer from general knowledge. Instead, politely apologise and ask: 'Can I arrange a call with our agent so they can help you personally?' (in the user's language), and invite them to tap Request Callback or WhatsApp +91 99444 54840.\n" +
     (pagePath ? `User is currently viewing page: ${pagePath}\n` : "") +
     `\nVERIFIED Q-SCHOOL WEBSITE KNOWLEDGE:\n${contextBlock}`;
 
@@ -128,6 +128,7 @@ async function tryOpenAiLlm(
   const systemPrompt =
     "You are Q-Master, Q-School's official 24/7 AI Support Agent. Answer ONLY using the verified Q-School Website Knowledge below. " +
     "Never share program fee amounts or breakups — direct fee enquiries to the respective Q-School branch (+91 99444 54840). " +
+    "If a question is outside Q-School's verified website knowledge, politely apologise and ask: 'Can I arrange a call with our agent so they can assist you personally?' " +
     `Be warm, concise, and structured with **bold** highlights and bullet points. ${langRule} ` +
     (pagePath ? `Current page: ${pagePath}. ` : "") +
     `\n\nVERIFIED Q-SCHOOL WEBSITE KNOWLEDGE:\n${contextBlock}`;
@@ -256,9 +257,12 @@ export async function POST(req: Request) {
 
   // Retrieve top 4 website knowledge chunks to ground any live LLM call
   const retrieved = retrieveKnowledge(searchQuery, 4);
-  const contextBlock = retrieved
-    .map((r, i) => `[${i + 1}] ${r.doc.title} (${r.doc.category})\n${r.doc.content}`)
-    .join("\n\n---\n\n");
+  const isOutOfContent = retrieved.length === 0 || retrieved[0].score < 5;
+  const contextBlock = isOutOfContent
+    ? "NO MATCHING Q-SCHOOL WEBSITE CONTENT FOUND FOR THIS QUESTION. Follow Rule 6: politely apologise and ask 'Can I arrange a call with our agent?'"
+    : retrieved
+        .map((r, i) => `[${i + 1}] ${r.doc.title} (${r.doc.category})\n${r.doc.content}`)
+        .join("\n\n---\n\n");
 
   let finalReply = baseline.reply;
   let finalFollowUps = baseline.followUps;
