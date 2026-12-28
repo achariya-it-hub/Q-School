@@ -2,8 +2,16 @@
 
 /**
  * Q-Master Audio AI helpers (browser-native Web Speech API: SpeechSynthesis + SpeechRecognition).
- * Zero external cost, works across Chrome, Edge, Safari, and mobile browsers.
+ * Hardened against Chrome/Edge/Safari quirks:
+ *  - Unlocks speechSynthesis synchronously on user gesture
+ *  - Avoids Chrome's cancel()-then-speak() silent drop race
+ *  - Chunks long answers into sentences so Chrome's 15s cutoff never triggers
+ *  - Retains utterance reference so GC never kills playback mid-sentence
  */
+
+let activeUtterance: SpeechSynthesisUtterance | null = null;
+let speakSessionId = 0;
+let unlocked = false;
 
 /** Strip markdown, emojis, URLs, and symbols so TTS sounds natural and clear. */
 export function cleanForSpeech(text: string): string {
@@ -29,21 +37,72 @@ export function isSttSupported(): boolean {
   return Boolean(w.SpeechRecognition || w.webkitSpeechRecognition);
 }
 
+/**
+ * Call synchronously inside a click/submit handler so Chrome/Safari allow
+ * speechSynthesis.speak() after async API calls complete.
+ */
+export function unlockSpeech(): void {
+  if (!isTtsSupported() || unlocked) return;
+  try {
+    const synth = window.speechSynthesis;
+    synth.getVoices();
+    const u = new SpeechSynthesisUtterance(" ");
+    u.volume = 0;
+    u.rate = 10;
+    synth.speak(u);
+    unlocked = true;
+  } catch {}
+}
+
 function pickBestVoice(): SpeechSynthesisVoice | null {
   if (!isTtsSupported()) return null;
   const voices = window.speechSynthesis.getVoices();
   if (!voices.length) return null;
-  // Prefer crisp Indian English or natural Google/Microsoft English voices
   return (
     voices.find((v) => /en[-_]IN/i.test(v.lang) && /natural|google|heera|neerja|ravi/i.test(v.name)) ||
     voices.find((v) => /en[-_]IN/i.test(v.lang)) ||
-    voices.find((v) => /en[-_](GB|US)/i.test(v.lang) && /google|natural|aria|jenny|samantha/i.test(v.name)) ||
+    voices.find((v) => /en[-_](GB|US)/i.test(v.lang) && /google|natural|aria|jenny|samantha|zira|david/i.test(v.name)) ||
     voices.find((v) => /^en/i.test(v.lang)) ||
     voices[0]
   );
 }
 
+/** Split text into <=180-char natural chunks so Chrome never silently drops long utterances. */
+function splitIntoChunks(text: string): string[] {
+  const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const chunks: string[] = [];
+  let cur = "";
+  for (const s of sentences) {
+    if (s.length > 180) {
+      if (cur) {
+        chunks.push(cur);
+        cur = "";
+      }
+      const parts = s.split(/,\s+/).filter(Boolean);
+      for (const p of parts) {
+        if ((cur + ", " + p).length > 180 && cur) {
+          chunks.push(cur);
+          cur = p;
+        } else {
+          cur = cur ? `${cur}, ${p}` : p;
+        }
+      }
+      continue;
+    }
+    if ((cur + " " + s).length > 180 && cur) {
+      chunks.push(cur);
+      cur = s;
+    } else {
+      cur = cur ? `${cur} ${s}` : s;
+    }
+  }
+  if (cur) chunks.push(cur);
+  return chunks;
+}
+
 export function stopSpeaking(): void {
+  speakSessionId++;
+  activeUtterance = null;
   if (!isTtsSupported()) return;
   try {
     window.speechSynthesis.cancel();
@@ -58,25 +117,87 @@ export function speakText(
     callbacks?.onEnd?.();
     return;
   }
-  stopSpeaking();
+
+  const synth = window.speechSynthesis;
+  const hadActive = synth.speaking || synth.pending;
+  speakSessionId++;
+  const mySession = speakSessionId;
+  activeUtterance = null;
+
+  if (hadActive) {
+    try {
+      synth.cancel();
+    } catch {}
+  }
+
   const clean = cleanForSpeech(rawText);
   if (!clean) {
     callbacks?.onEnd?.();
     return;
   }
-  try {
-    const utter = new SpeechSynthesisUtterance(clean);
-    const voice = pickBestVoice();
-    if (voice) utter.voice = voice;
-    utter.lang = voice?.lang || "en-IN";
-    utter.rate = 1.02;
-    utter.pitch = 1.0;
-    utter.onstart = () => callbacks?.onStart?.();
-    utter.onend = () => callbacks?.onEnd?.();
-    utter.onerror = () => callbacks?.onEnd?.();
-    window.speechSynthesis.speak(utter);
-  } catch {
+
+  const chunks = splitIntoChunks(clean);
+  if (!chunks.length) {
     callbacks?.onEnd?.();
+    return;
+  }
+
+  const startPlayback = () => {
+    if (mySession !== speakSessionId) return;
+    const voice = pickBestVoice();
+    let idx = 0;
+
+    const speakNext = () => {
+      if (mySession !== speakSessionId) return;
+      if (idx >= chunks.length) {
+        activeUtterance = null;
+        callbacks?.onEnd?.();
+        return;
+      }
+      try {
+        const utter = new SpeechSynthesisUtterance(chunks[idx]);
+        if (voice) utter.voice = voice;
+        utter.lang = voice?.lang || "en-IN";
+        utter.rate = 1.0;
+        utter.pitch = 1.0;
+        utter.volume = 1.0;
+
+        activeUtterance = utter;
+
+        if (idx === 0) {
+          utter.onstart = () => {
+            if (mySession === speakSessionId) callbacks?.onStart?.();
+          };
+        }
+        utter.onend = () => {
+          if (mySession !== speakSessionId) return;
+          idx++;
+          speakNext();
+        };
+        utter.onerror = () => {
+          if (mySession !== speakSessionId) return;
+          activeUtterance = null;
+          callbacks?.onEnd?.();
+        };
+
+        if (synth.paused) synth.resume();
+        synth.speak(utter);
+      } catch {
+        activeUtterance = null;
+        callbacks?.onEnd?.();
+      }
+    };
+
+    // Chrome sometimes reports onstart lazily; notify immediately so UI shows speaking state
+    callbacks?.onStart?.();
+    speakNext();
+  };
+
+  // Critical Chrome fix: wait 80ms after cancel() so Chrome doesn't silently discard the next speak()
+  if (hadActive) {
+    setTimeout(startPlayback, 80);
+  } else {
+    startPlayback();
   }
 }
 
@@ -108,12 +229,13 @@ export function startListening(handlers: {
   rec.continuous = false;
 
   let finalText = "";
+  let delivered = false;
   rec.onresult = (event: any) => {
     let interim = "";
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const transcript = event.results[i][0]?.transcript || "";
       if (event.results[i].isFinal) {
-        finalText += transcript;
+        finalText += (finalText ? " " : "") + transcript;
       } else {
         interim += transcript;
       }
@@ -128,7 +250,10 @@ export function startListening(handlers: {
 
   rec.onend = () => {
     const trimmed = finalText.trim();
-    if (trimmed) handlers.onFinal(trimmed);
+    if (trimmed && !delivered) {
+      delivered = true;
+      handlers.onFinal(trimmed);
+    }
     handlers.onEnd?.();
   };
 

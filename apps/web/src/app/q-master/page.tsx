@@ -10,6 +10,7 @@ import {
   speakText,
   startListening,
   stopSpeaking,
+  unlockSpeech,
   type MicSession,
 } from "@/lib/q-master/voice";
 
@@ -72,8 +73,12 @@ export default function QMasterPage() {
   const [activeTopic, setActiveTopic] = useState<string>("");
   const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
 
-  // Audio AI state
-  const [voiceReplyOn, setVoiceReplyOn] = useState(false);
+  // Audio AI state (enabled by default so Q-Master replies via voice immediately)
+  const [voiceReplyOn, setVoiceReplyOn] = useState(true);
+  const voiceReplyRef = useRef(true);
+  useEffect(() => {
+    voiceReplyRef.current = voiceReplyOn;
+  }, [voiceReplyOn]);
   const [speakingMsgId, setSpeakingMsgId] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [ttsReady, setTtsReady] = useState(false);
@@ -158,6 +163,7 @@ export default function QMasterPage() {
     const q = (overrideQuery || query).trim();
     if (!q || loading) return;
 
+    unlockSpeech();
     stopSpeaking();
     setSpeakingMsgId(null);
 
@@ -204,7 +210,7 @@ export default function QMasterPage() {
         },
       ]);
 
-      if ((voiceReplyOn || spokenInput) && isTtsSupported()) {
+      if ((voiceReplyRef.current || spokenInput) && isTtsSupported()) {
         playAudioForMessage(aiId, replyText);
       }
     } catch {
@@ -224,6 +230,7 @@ export default function QMasterPage() {
   };
 
   const toggleMic = () => {
+    unlockSpeech();
     if (listening) {
       micRef.current?.stop();
       setListening(false);
