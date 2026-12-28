@@ -1,27 +1,112 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+
+interface SupportAction {
+  label: string;
+  href: string;
+  external?: boolean;
+  variant?: "primary" | "secondary" | "whatsapp";
+}
+
+interface ChatMessage {
+  id: string;
+  sender: "ai" | "user";
+  text: string;
+  badge?: string;
+  actions?: SupportAction[];
+  followUps?: string[];
+  suggestCallback?: boolean;
+  feedback?: "up" | "down";
+  time: string;
+}
+
+/** Lightweight safe inline markdown renderer (**bold**, *italic*) for chat bubbles. */
+function FormattedText({ text }: { text: string }) {
+  const lines = text.split("\n");
+  return (
+    <div className="space-y-1.5">
+      {lines.map((line, i) => {
+        if (line.trim() === "---") {
+          return <hr key={i} className="my-2 border-[#E2ECE9]" />;
+        }
+        if (!line.trim()) return <div key={i} className="h-0.5" />;
+        const parts = line.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+        return (
+          <p key={i} className="leading-relaxed">
+            {parts.map((part, j) => {
+              if (part.startsWith("**") && part.endsWith("**")) {
+                return (
+                  <strong key={j} className="font-extrabold">
+                    {part.slice(2, -2)}
+                  </strong>
+                );
+              }
+              if (part.startsWith("*") && part.endsWith("*")) {
+                return (
+                  <em key={j} className="italic opacity-90">
+                    {part.slice(1, -1)}
+                  </em>
+                );
+              }
+              return <span key={j}>{part}</span>;
+            })}
+          </p>
+        );
+      })}
+    </div>
+  );
+}
+
+const WELCOME_TILES = [
+  { icon: "🧘", label: "Q-Minds Adults @ ₹9", q: "Tell me about Q-Minds for Adults workshop & ₹9 clarity call" },
+  { icon: "🎓", label: "Kids Programs & Fees", q: "What kids programs and fees do you offer for ages 6–14?" },
+  { icon: "🧠", label: "RBIQ & BMIT Assessment", q: "Tell me about RBIQ and BMIT Assessment" },
+  { icon: "📍", label: "Our 9 Centres", q: "Where are Q-School centres located?" },
+  { icon: "🤝", label: "Franchise Partnership", q: "Tell me about Q-School Franchisee Partnership" },
+];
+
+function nowTime() {
+  return new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+}
+
+function initialMessage(): ChatMessage {
+  return {
+    id: "welcome",
+    sender: "ai",
+    badge: "Q-Master AI · Online 24/7",
+    text:
+      "Hi! 👋 I'm **Q-Master**, Q-School's AI Support Agent.\n\n" +
+      "Ask me anything about **Q-Minds for Adults (₹9 Clarity Call)**, **Kids Programs (Ages 6–14)**, **RBIQ & BMIT**, **Fees**, **Our 9 Centres**, **Admissions**, or **Franchise Partnerships**.",
+    time: nowTime(),
+    followUps: [
+      "Tell me about Q-Minds for Adults",
+      "What are the kids program fees?",
+      "Where are Q-School centres?",
+    ],
+  };
+}
 
 export function QMasterWidget() {
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const pathname = usePathname();
   const [query, setQuery] = useState("");
-  const [ageLevel, setAgeLevel] = useState<"Kids" | "Junior" | "Teens">("Junior");
   const [loading, setLoading] = useState(false);
-  const apiKey = process.env.NEXT_PUBLIC_GEMINI_API_KEY || "";
+  const [chat, setChat] = useState<ChatMessage[]>(() => [initialMessage()]);
 
-  const [chat, setChat] = useState<Array<{ sender: "ai" | "user"; text: string; badge?: string }>>([
-    {
-      sender: "ai",
-      text: "Hello scholar! 🌟 I'm Q-Master, your AI Educational Tutor. Ask me ANY doubt in Science, Anatomy, Math, Physics, History or Coding!",
-      badge: "Q-Master AI",
-    },
-  ]);
+  // Inline callback capture state
+  const [showCallback, setShowCallback] = useState(false);
+  const [cbName, setCbName] = useState("");
+  const [cbPhone, setCbPhone] = useState("");
+  const [cbTopic, setCbTopic] = useState("Program / Admissions Enquiry");
+  const [cbBusy, setCbBusy] = useState(false);
+  const [cbError, setCbError] = useState("");
 
-  // Check if dismissed in this session
+  const scrollRef = useRef<HTMLDivElement>(null);
+
   useEffect(() => {
     try {
       if (typeof window !== "undefined" && sessionStorage.getItem("qschool_qmaster_closed") === "1") {
@@ -30,7 +115,6 @@ export function QMasterWidget() {
     } catch (_) {}
   }, []);
 
-  // Listen to open event from header or anywhere
   useEffect(() => {
     const handleOpen = () => {
       setDismissed(false);
@@ -43,152 +127,177 @@ export function QMasterWidget() {
     return () => window.removeEventListener("qmaster:open", handleOpen);
   }, []);
 
-  // Close on Escape key press
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && open) {
-        setOpen(false);
-      }
+      if (e.key === "Escape" && open) setOpen(false);
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [open]);
 
-  // Hide floating widget on the dedicated Q-Master page, focused campaign landing pages, or when dismissed
+  useEffect(() => {
+    if (open && scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [chat, loading, showCallback, open]);
+
+  // Hide floating widget on dedicated Q-Master page, focused campaign landing pages, or when dismissed
   if (
     pathname === "/q-master" ||
     pathname?.startsWith("/qminds-workshop") ||
     pathname?.startsWith("/qminds-midbrain-activation") ||
+    pathname?.startsWith("/admin") ||
     dismissed
   ) {
     return null;
   }
 
-  const fetchLiveGemini = async (q: string, level: string): Promise<string | null> => {
-    const cleanKey = apiKey.trim();
-    if (!cleanKey) return null;
-    const models = ["gemini-1.5-flash", "gemini-1.5-pro", "gemini-pro"];
-    const prompt = `You are Q-Master, an expert friendly AI educational tutor for Q-School LMS. Answer the student doubt accurately and thoroughly for age level "${level}": "${q}". Include fun emojis, clear step-by-step points, real-world examples, and a 1-question checkpoint quiz at the end.`;
-
-    for (const model of models) {
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${cleanKey}`,
-          {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }] }],
-            }),
-          }
-        );
-        if (res.ok) {
-          const json = await res.json();
-          const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (text && text.trim()) return text.trim();
-        }
-      } catch (_) {}
-    }
-    return null;
-  };
-
   const handleSend = async (textToSend?: string) => {
     const q = (textToSend || query).trim();
     if (!q || loading) return;
 
-    const userMsg = { sender: "user" as const, text: q };
-    setChat((prev) => [...prev, userMsg]);
+    if (/request\s+a\s+(franchise\s+)?callback|call\s*me\s*back/i.test(q)) {
+      setShowCallback(true);
+      setCbTopic(q.toLowerCase().includes("franchise") ? "Franchise Partnership" : "Admissions / Programme Enquiry");
+    }
+
+    const userMsg: ChatMessage = {
+      id: `u_${Date.now()}`,
+      sender: "user",
+      text: q,
+      time: nowTime(),
+    };
+    const nextHistory = [...chat, userMsg];
+    setChat(nextHistory);
     setQuery("");
     setLoading(true);
 
-    let replyText = "";
-    let badgeLabel = `${ageLevel} Mode 🚀`;
-
-    // Try Live Gemini API
-    const liveAiText = await fetchLiveGemini(q, ageLevel);
-
-    if (liveAiText) {
-      replyText = liveAiText;
-      badgeLabel = `${ageLevel} Live Gemini AI ✨`;
-    } else {
-      const lower = q.toLowerCase();
-
-      // ───────────────── 1. KIDNEY & ANATOMY ─────────────────
-      if (lower.includes("kidney") || lower.includes("urinary") || lower.includes("excret") || lower.includes("nephron")) {
-        if (ageLevel === "Kids") {
-          replyText =
-            "🩺 **What Do Your Kidneys Do? (Body Water Filter Mode!)** 🧼\n\nThink of your kidneys as two bean-shaped superhero water filters working 24/7 inside your body!\n\n1. 🧼 **Filter Waste:** Clean your blood and flush away extra water & toxins when you pee.\n2. ⚖️ **Balance Water & Salts:** Keep just the right water amount.\n3. 🦸 **Blood Pressure Signals:** Help heart & blood flow smoothly!\n\n💡 **Fun Fact:** Your kidneys filter ~50 gallons of blood every day! 🌊\n\n🎯 **Kid Quiz:** What shape are your kidneys? (Answer: Bean-shaped!) 🫘";
-        } else if (ageLevel === "Junior") {
-          replyText =
-            "🩺 **Functions of Kidneys (Human Anatomy & Physiology)** 🔬\n\nKidneys are essential excretory organs located near the lower back:\n\n1. **Excretion of Metabolic Waste:** Over 1 million microscopic **Nephrons** filter out urea, uric acid, and creatinine from blood.\n2. **Osmoregulation:** Maintains water balance and electrolytes (Sodium Na+, Potassium K+).\n3. **Hormone Production:** Secretes **Erythropoietin (EPO)** for red blood cell production, and **Renin** for blood pressure control.\n4. **Acid-Base (pH) Balance:** Regulates blood pH between 7.35 and 7.45.\n\n🎯 **Checkpoint Quiz:** What is the basic microscopic filtering unit inside a kidney? (Answer: Nephron)";
-        } else {
-          replyText =
-            "📘 **Renal Physiology & Nephron Filtration Mechanics** 🎓\n\n• **Glomerular Filtration Rate (GFR):** High-pressure capillary bed in Glomerulus filters ~125 mL/min of plasma into Bowman's Capsule.\n• **Tubular Reabsorption & Secretion:** Proximal Convoluted Tubule and Loop of Henle reabsorb 99% of filtered water, glucose, and essential ions via active transport.\n• **Countercurrent Multiplier Mechanism:** Establishes osmotic gradient in renal medulla for concentrated urine production under Vasopressin (ADH) control.";
-        }
-      }
-      // ───────────────── 2. PHOTOSYNTHESIS ─────────────────
-      else if (lower.includes("photosynthes") || lower.includes("plant") || lower.includes("leaf")) {
-        if (ageLevel === "Kids") {
-          replyText =
-            "🌱 **How Plants Make Food! (Photosynthesis)** ☀️\n\n1. ☀️ **Sunlight:** Solar energy for cooking.\n2. 🌧️ **Water:** Drank by roots from soil.\n3. 🌬️ **Air (CO2):** Taken in through leaf pores.\n\nPlants mix these to make sweet plant sugar and release fresh **Oxygen** for us to breathe! 🍃";
-        } else {
-          replyText =
-            "🌿 **Photosynthesis Reaction & Bioenergetics** 🔬\n\n**Equation:** 6CO2 + 6H2O + Light Energy -> C6H12O6 + 6O2\n\n1. **Light Reactions:** Occur in Thylakoid membranes. Solar photons split H2O (Photolysis), generating ATP & NADPH and releasing O2.\n2. **Calvin Cycle:** Occur in Stroma. Uses ATP & NADPH to fix CO2 into Glucose.\n\n🎯 **Checkpoint Quiz:** Where inside plant cells does the Calvin Cycle occur? (Answer: Stroma)";
-        }
-      }
-      // ───────────────── 3. NEWTON'S LAWS ─────────────────
-      else if (lower.includes("newton") || lower.includes("gravity") || lower.includes("force")) {
-        if (ageLevel === "Kids") {
-          replyText =
-            "🍎 **Gravity & Motion (Earth's Invisible Magnet!)** 🌍\n\n1. 🦘 **Gravity:** Keeps your feet on the floor so you don't float away!\n2. 🚗 **Motion:** Objects stay still until a push or pull moves them.\n3. 🛑 **Friction:** Slows down sliding toys!\n\n🎯 **Kid Quiz:** What pulls dropped apples down? (Answer: Gravity!) 🍏";
-        } else {
-          replyText =
-            "🍎 **Newton's Three Laws of Motion** 🔬\n\n1. **1st Law (Inertia):** An object stays at rest or constant velocity unless acted upon by a net force.\n2. **2nd Law (F = m × a):** Force equals mass times acceleration.\n3. **3rd Law (Action-Reaction):** For every action, there is an equal and opposite reaction.\n\n🎯 **Checkpoint Quiz:** What is the net force F on m = 4 kg with a = 3 m/s^2? (Answer: 12 N)";
-        }
-      }
-      // ───────────────── 4. FRACTIONS ─────────────────
-      else if (lower.includes("fraction") || lower.includes("math")) {
-        replyText =
-          "🍕 **Fractions & Ratios (Pizza Slices!)** 😋\n\nIf a pizza has 4 equal slices and you eat 1, you ate **1/4**!\n• Top (1) = Numerator (slices eaten)\n• Bottom (4) = Denominator (total slices)\n\n🎯 **Quiz:** What is 3/4 expressed as a percentage? (Answer: 75%)";
-      }
-      // ───────────────── 5. DYNAMIC GENERATOR ─────────────────
-      else {
-        const topic = q.replace(/^(what|how|why|is|are|the|functions|of|tell|me|about|explain|\?)+/gi, "").trim() || q;
-        const topicUpper = topic.toUpperCase();
-        if (ageLevel === "Kids") {
-          replyText = `🌟 **Fun Story & Facts: "${topicUpper}"** 🎈\n\n1. 🔍 **What it is:** Imagine "${topicUpper}" as a team of friendly helpers working together!\n2. ⚡ **How it works:** Step-by-step actions make everything run smoothly in nature.\n3. 💡 **Tip:** Look around your house & school to see this in action!\n\n🎯 **Kid Quiz:** Want to hear a fun story about ${topic}?`;
-        } else {
-          replyText = `📚 **Scientific Breakdown: "${topicUpper}"** 🔬\n\n1. **Core Definition:** Detailed conceptual breakdown of ${topic}.\n2. **Mechanism & Process:** How key components interact systematically.\n3. **Practical Application:** Everyday relevance in STEM & exam preparation.\n\n🎯 **Checkpoint Quiz:** What is the main principle governing ${topic}?`;
-        }
-      }
+    try {
+      const res = await fetch("/api/q-master", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: q,
+          pagePath: pathname || "/",
+          history: nextHistory.slice(-6).map((m) => ({ sender: m.sender, text: m.text })),
+        }),
+      });
+      const j = await res.json().catch(() => ({}));
+      const aiMsg: ChatMessage = {
+        id: `a_${Date.now()}`,
+        sender: "ai",
+        text:
+          j.reply ||
+          j.error ||
+          "I couldn't process that right now. Please chat with our team on WhatsApp at **+91 99444 54840**.",
+        badge: j.badge || "Q-Master AI Support",
+        actions: Array.isArray(j.actions) ? j.actions : [],
+        followUps: Array.isArray(j.followUps) ? j.followUps : [],
+        suggestCallback: Boolean(j.suggestCallback),
+        time: nowTime(),
+      };
+      setChat((prev) => [...prev, aiMsg]);
+    } catch {
+      setChat((prev) => [
+        ...prev,
+        {
+          id: `e_${Date.now()}`,
+          sender: "ai",
+          badge: "Connection Issue",
+          text: "I couldn't reach the server just now. Please try again or WhatsApp us directly on **+91 99444 54840**.",
+          actions: [
+            {
+              label: "Chat on WhatsApp",
+              href: "https://wa.me/919944454840?text=Hi%20Q-School",
+              external: true,
+              variant: "whatsapp",
+            },
+          ],
+          time: nowTime(),
+        },
+      ]);
+    } finally {
+      setLoading(false);
     }
-
-    setChat((prev) => [...prev, { sender: "ai", text: replyText, badge: badgeLabel }]);
-    setLoading(false);
   };
 
+  const handleCallbackSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setCbError("");
+    if (!cbName.trim() || cbPhone.replace(/\D/g, "").length < 10) {
+      setCbError("Enter your name and a 10-digit mobile number.");
+      return;
+    }
+    setCbBusy(true);
+    try {
+      const res = await fetch("/api/q-master", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "callback",
+          name: cbName.trim(),
+          phone: cbPhone.trim(),
+          topic: cbTopic,
+          pagePath: pathname || "/",
+        }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setCbError(j.error || "Could not submit callback request.");
+        setCbBusy(false);
+        return;
+      }
+      setShowCallback(false);
+      setCbName("");
+      setCbPhone("");
+      setChat((prev) => [
+        ...prev,
+        {
+          id: `cb_${Date.now()}`,
+          sender: "ai",
+          badge: "Callback Scheduled ✓",
+          text: j.reply,
+          actions: j.actions || [],
+          time: nowTime(),
+        },
+      ]);
+    } catch {
+      setCbError("Network error. Please try again.");
+    } finally {
+      setCbBusy(false);
+    }
+  };
+
+  const setFeedback = (id: string, val: "up" | "down") => {
+    setChat((prev) => prev.map((m) => (m.id === id ? { ...m, feedback: val } : m)));
+  };
+
+  const latestFollowUps = [...chat].reverse().find((m) => m.sender === "ai" && m.followUps?.length)?.followUps || [];
+
   return (
-    <div className="fixed bottom-6 right-6 z-50">
-      {/* Floating Toggle Button */}
+    <div className="fixed bottom-5 right-5 z-50">
+      {/* Floating Launcher */}
       {!open && !dismissed && (
         <div className="relative group flex items-center">
           <button
             onClick={() => setOpen(true)}
-            className="flex items-center gap-2.5 rounded-full bg-[#054038] p-3.5 pr-4 text-white shadow-[0_12px_28px_-6px_rgba(5,64,56,0.6)] border border-[#2BD6B4]/30 transition hover:scale-105 active:scale-95"
-            title="Open Q-Master AI Tutor"
+            className="flex items-center gap-2.5 rounded-full bg-gradient-to-r from-[#03221E] via-[#054038] to-[#0B6B5C] p-3 pr-5 text-white shadow-[0_14px_34px_-6px_rgba(5,64,56,0.65)] border border-[#2BD6B4]/40 transition hover:scale-105 active:scale-95"
+            title="Ask Q-Master AI Support"
           >
-            <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-[#0E937E] text-white">
+            <span className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[#0E937E] text-white shadow-inner">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo-mark.png" alt="Q-Master" className="h-5 w-5 object-contain" />
-              <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2BD6B4] opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-3 w-3 bg-[#2BD6B4]"></span>
+              <span className="absolute -top-0.5 -right-0.5 flex h-3 w-3">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2BD6B4] opacity-75" />
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-[#2BD6B4] border border-[#03221E]" />
               </span>
             </span>
-            <span className="pr-1 text-sm font-bold tracking-wide">Q-Master AI</span>
+            <div className="text-left leading-tight">
+              <p className="text-[13px] font-extrabold tracking-wide">Q-Master AI</p>
+              <p className="text-[10px] font-medium text-[#2BD6B4]">24/7 Instant Support</p>
+            </div>
           </button>
 
-          {/* Close button to dismiss floating widget completely */}
           <button
             type="button"
             onClick={(e) => {
@@ -200,119 +309,269 @@ export function QMasterWidget() {
                 sessionStorage.setItem("qschool_qmaster_closed", "1");
               } catch (_) {}
             }}
-            className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center rounded-full bg-red-600 hover:bg-red-700 text-white border-2 border-white shadow-md text-xs font-bold transition cursor-pointer"
-            title="Close Q-Master"
-            aria-label="Close Q-Master"
+            className="absolute -top-2 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-[#03221E] hover:bg-red-600 text-white border border-white/70 shadow text-[10px] font-bold transition cursor-pointer"
+            title="Hide Q-Master"
+            aria-label="Hide Q-Master"
           >
             ✕
           </button>
         </div>
       )}
 
-      {/* Floating Modal Window */}
+      {/* Chat Modal */}
       {open && (
-        <div className="flex h-[520px] w-[360px] flex-col overflow-hidden rounded-3xl border border-[#CFE3DD] bg-white shadow-[0_20px_50px_-12px_rgba(5,64,56,0.35)] sm:w-[400px]">
+        <div className="flex h-[580px] max-h-[82vh] w-[360px] flex-col overflow-hidden rounded-3xl border border-[#CFE3DD] bg-white shadow-[0_24px_60px_-12px_rgba(3,34,30,0.42)] sm:w-[410px]">
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[#E2ECE9] bg-[#054038] px-4 py-3 text-white">
+          <div className="flex items-center justify-between bg-gradient-to-r from-[#03221E] via-[#054038] to-[#085A4E] px-4 py-3.5 text-white">
             <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0E937E]">
+              <div className="relative flex h-9 w-9 items-center justify-center rounded-full bg-[#0E937E] ring-2 ring-[#2BD6B4]/40">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/logo-mark.png" alt="Q-Master" className="h-5 w-5 object-contain" />
+                <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full bg-[#25D366] ring-2 ring-[#054038]" />
               </div>
               <div>
-                <p className="text-sm font-extrabold leading-tight">Q-Master AI Tutor</p>
-                <p className="text-[10.5px] font-medium text-[#2BD6B4]">Answers ANY Academic Doubt 🧠</p>
+                <p className="text-sm font-extrabold leading-tight">Q-Master AI Support</p>
+                <p className="text-[10.5px] font-medium text-[#2BD6B4]">Online · Instant Website &amp; Program Answers</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setChat([initialMessage()]);
+                  setShowCallback(false);
+                }}
+                className="rounded-lg bg-white/10 px-2 py-1 text-[10.5px] font-bold text-white/90 hover:bg-white/20 transition"
+                title="Start new conversation"
+              >
+                Reset
+              </button>
               <Link
                 href="/q-master"
-                className="rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25 transition"
+                className="rounded-lg bg-white/10 px-2 py-1 text-[10.5px] font-bold text-white/90 hover:bg-white/20 transition"
+                title="Open full screen"
               >
-                Full Screen
+                Expand
               </Link>
               <button
                 type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setOpen(false);
-                  setDismissed(true);
-                  try {
-                    sessionStorage.setItem("qschool_qmaster_closed", "1");
-                  } catch (_) {}
-                }}
-                className="flex items-center gap-1 rounded-lg bg-red-600 hover:bg-red-700 px-2.5 py-1 text-white transition text-[11px] font-bold shadow-xs cursor-pointer"
-                title="Close Q-Master"
-                aria-label="Close Q-Master"
+                onClick={() => setOpen(false)}
+                className="ml-0.5 flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 hover:bg-red-500 text-white transition text-xs font-bold"
+                title="Minimize"
+                aria-label="Minimize Q-Master"
               >
-                <span className="text-xs leading-none font-bold">✕</span>
-                <span>Close</span>
+                ✕
               </button>
             </div>
           </div>
 
-          {/* Age Level Selector Bar */}
-          <div className="flex items-center justify-between border-b border-[#E2ECE9] bg-[#F7FAF9] px-3 py-2 text-xs">
-            <span className="font-bold text-[#054038]">Age Level:</span>
-            <div className="flex gap-1">
-              {(["Kids", "Junior", "Teens"] as const).map((lvl) => (
-                <button
-                  key={lvl}
-                  onClick={() => setAgeLevel(lvl)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                    ageLevel === lvl ? "bg-[#054038] text-white" : "bg-[#E6EFEC] text-[#0E937E] hover:bg-[#D7F0EB]"
-                  }`}
-                >
-                  {lvl}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Chat Messages */}
-          <div className="flex-1 overflow-y-auto p-3.5 space-y-3 bg-[#F9FBFB]">
-            {chat.map((msg, idx) => (
-              <div key={idx} className={`flex ${msg.sender === "user" ? "justify-end" : "justify-start"}`}>
+          {/* Messages */}
+          <div ref={scrollRef} className="flex-1 overflow-y-auto bg-[#F7FAF9] p-3.5 space-y-3">
+            {chat.map((msg) => (
+              <div key={msg.id} className={`flex flex-col ${msg.sender === "user" ? "items-end" : "items-start"}`}>
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
+                  className={`max-w-[88%] rounded-2xl px-3.5 py-2.5 text-[12.5px] ${
                     msg.sender === "user"
-                      ? "bg-[#054038] text-white rounded-br-none shadow-sm"
-                      : "bg-white text-brand-ink border border-[#E2ECE9] rounded-bl-none shadow-[0_2px_8px_rgba(0,0,0,0.04)]"
+                      ? "bg-[#054038] text-white rounded-br-sm shadow-sm"
+                      : "bg-white text-brand-ink border border-[#DCEAE5] rounded-bl-sm shadow-[0_2px_10px_rgba(5,64,56,0.05)]"
                   }`}
                 >
                   {msg.badge && (
-                    <span className="mb-1.5 inline-block rounded-md bg-[#2BD6B4]/20 px-2 py-0.5 text-[9.5px] font-black text-[#0E937E]">
+                    <span className="mb-1.5 inline-block rounded-md bg-[#E6F7F3] px-2 py-0.5 text-[9.5px] font-extrabold uppercase tracking-wider text-[#0B6B5C]">
                       {msg.badge}
                     </span>
                   )}
-                  <div className="whitespace-pre-wrap">{msg.text}</div>
+                  <FormattedText text={msg.text} />
+
+                  {/* Action Buttons */}
+                  {msg.actions && msg.actions.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      {msg.actions.map((act, idx) => {
+                        const cls =
+                          act.variant === "whatsapp"
+                            ? "bg-[#25D366] text-white hover:bg-[#1EB958]"
+                            : act.variant === "primary"
+                              ? "bg-[#054038] text-white hover:bg-[#0E937E]"
+                              : "bg-[#EFF7F5] text-[#054038] border border-[#CFE3DD] hover:bg-[#DFF1EC]";
+                        return act.external ? (
+                          <a
+                            key={idx}
+                            href={act.href}
+                            target="_blank"
+                            rel="noreferrer"
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${cls}`}
+                          >
+                            {act.label} ↗
+                          </a>
+                        ) : (
+                          <Link
+                            key={idx}
+                            href={act.href}
+                            onClick={() => setOpen(false)}
+                            className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition ${cls}`}
+                          >
+                            {act.label} →
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Callback Prompt & Feedback Row */}
+                  {msg.sender === "ai" && msg.id !== "welcome" && (
+                    <div className="mt-2 flex items-center justify-between border-t border-[#F0F5F3] pt-1.5 text-[10px] text-[#6b807b]">
+                      <div className="flex items-center gap-2">
+                        <span>{msg.time}</span>
+                        {msg.suggestCallback && (
+                          <button
+                            type="button"
+                            onClick={() => setShowCallback(true)}
+                            className="font-bold text-[#0E937E] hover:underline"
+                          >
+                            📞 Request Callback
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => setFeedback(msg.id, "up")}
+                          className={`rounded px-1 py-0.5 transition ${msg.feedback === "up" ? "bg-[#E6F7F3] text-[#0E937E]" : "hover:bg-[#F0F5F3]"}`}
+                          title="Helpful"
+                        >
+                          👍
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setFeedback(msg.id, "down")}
+                          className={`rounded px-1 py-0.5 transition ${msg.feedback === "down" ? "bg-red-50 text-red-600" : "hover:bg-[#F0F5F3]"}`}
+                          title="Not helpful"
+                        >
+                          👎
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
+
+            {/* Quick-start category tiles on fresh chat */}
+            {chat.length === 1 && !loading && (
+              <div className="grid grid-cols-1 gap-1.5 pt-1">
+                {WELCOME_TILES.map((t) => (
+                  <button
+                    key={t.label}
+                    type="button"
+                    onClick={() => handleSend(t.q)}
+                    className="flex items-center justify-between rounded-xl border border-[#DCEAE5] bg-white px-3 py-2 text-left text-xs font-bold text-[#054038] shadow-xs transition hover:border-[#0E937E] hover:bg-[#EFF8F5]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span>{t.icon}</span>
+                      <span>{t.label}</span>
+                    </span>
+                    <span className="text-[#0E937E]">→</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setShowCallback(true)}
+                  className="flex items-center justify-between rounded-xl border border-[#0E937E]/35 bg-[#EAF7F3] px-3 py-2 text-left text-xs font-extrabold text-[#054038] transition hover:bg-[#D7F0EB]"
+                >
+                  <span className="flex items-center gap-2">
+                    <span>📞</span>
+                    <span>Request an Instant Callback</span>
+                  </span>
+                  <span className="text-[#0E937E]">→</span>
+                </button>
+              </div>
+            )}
+
+            {/* Inline Callback Capture Card */}
+            {showCallback && (
+              <form
+                onSubmit={handleCallbackSubmit}
+                className="rounded-2xl border border-[#0E937E]/40 bg-white p-3.5 shadow-sm space-y-2.5"
+              >
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-extrabold text-[#054038]">📞 Request a Callback from Q-School</p>
+                  <button
+                    type="button"
+                    onClick={() => setShowCallback(false)}
+                    className="text-xs font-bold text-[#6b807b] hover:text-brand-ink"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  required
+                  value={cbName}
+                  onChange={(e) => setCbName(e.target.value)}
+                  placeholder="Your Name *"
+                  className="w-full rounded-xl border border-[#CFE3DD] bg-[#F7FAF9] px-3 py-2 text-xs outline-none focus:border-[#0E937E]"
+                />
+                <input
+                  type="tel"
+                  required
+                  value={cbPhone}
+                  onChange={(e) => setCbPhone(e.target.value)}
+                  placeholder="10-digit Mobile / WhatsApp *"
+                  className="w-full rounded-xl border border-[#CFE3DD] bg-[#F7FAF9] px-3 py-2 text-xs outline-none focus:border-[#0E937E]"
+                />
+                <select
+                  value={cbTopic}
+                  onChange={(e) => setCbTopic(e.target.value)}
+                  className="w-full rounded-xl border border-[#CFE3DD] bg-[#F7FAF9] px-3 py-2 text-xs outline-none focus:border-[#0E937E]"
+                >
+                  <option>Q-Minds for Adults (₹9 Clarity Call)</option>
+                  <option>Kids Programs &amp; Fees (Ages 6–14)</option>
+                  <option>BMIT Assessment Booking</option>
+                  <option>RBIQ Whole Brain Program</option>
+                  <option>Franchise Partnership</option>
+                  <option>General Support</option>
+                </select>
+                {cbError && <p className="text-[11px] font-semibold text-red-600">{cbError}</p>}
+                <button
+                  type="submit"
+                  disabled={cbBusy}
+                  className="w-full rounded-xl bg-[#054038] py-2 text-xs font-extrabold text-white transition hover:bg-[#0E937E] disabled:opacity-50"
+                >
+                  {cbBusy ? "Saving request..." : "Call Me Back →"}
+                </button>
+              </form>
+            )}
+
             {loading && (
-              <div className="flex items-center gap-2 text-xs text-[#6b807b]">
-                <span className="inline-block h-2 w-2 animate-ping rounded-full bg-[#0E937E]" />
-                Q-Master is explaining...
+              <div className="flex items-center gap-2 pl-1 text-xs font-medium text-[#5d716b]">
+                <span className="inline-flex gap-1">
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#0E937E]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#0E937E] [animation-delay:120ms]" />
+                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#0E937E] [animation-delay:240ms]" />
+                </span>
+                Q-Master is searching Q-School knowledge...
               </div>
             )}
           </div>
 
-          {/* Subject Quick Chips */}
-          <div className="flex gap-1.5 overflow-x-auto border-t border-[#E2ECE9] bg-white px-3 py-1.5 text-[11px]">
-            <button onClick={() => handleSend("Functions of kidney 🩺")} className="whitespace-nowrap rounded-full bg-[#E6EFEC] px-2.5 py-1 font-semibold text-[#054038] hover:bg-[#D7F0EB]">
-              Functions of kidney 🩺
-            </button>
-            <button onClick={() => handleSend("Photosynthesis 🍃")} className="whitespace-nowrap rounded-full bg-[#E6EFEC] px-2.5 py-1 font-semibold text-[#054038] hover:bg-[#D7F0EB]">
-              Photosynthesis 🍃
-            </button>
-            <button onClick={() => handleSend("Newton's laws 🍎")} className="whitespace-nowrap rounded-full bg-[#E6EFEC] px-2.5 py-1 font-semibold text-[#054038] hover:bg-[#D7F0EB]">
-              Newton's laws 🍎
-            </button>
-          </div>
+          {/* Dynamic Follow-Up Chips */}
+          {chat.length > 1 && latestFollowUps.length > 0 && !loading && (
+            <div className="flex gap-1.5 overflow-x-auto border-t border-[#E2ECE9] bg-white px-3 py-2">
+              {latestFollowUps.map((chip) => (
+                <button
+                  key={chip}
+                  type="button"
+                  onClick={() => handleSend(chip)}
+                  className="whitespace-nowrap rounded-full border border-[#CFE3DD] bg-[#F4FAF8] px-2.5 py-1 text-[11px] font-bold text-[#054038] transition hover:border-[#0E937E] hover:bg-[#E6F4F0]"
+                >
+                  {chip}
+                </button>
+              ))}
+            </div>
+          )}
 
-          {/* Input Footer */}
+          {/* Input Bar */}
           <div className="border-t border-[#E2ECE9] bg-white p-2.5">
             <form
               onSubmit={(e) => {
@@ -321,17 +580,26 @@ export function QMasterWidget() {
               }}
               className="flex items-center gap-2"
             >
+              <button
+                type="button"
+                onClick={() => setShowCallback((v) => !v)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#CFE3DD] bg-[#F6FAF9] text-sm text-[#054038] hover:bg-[#E6F4F0] transition"
+                title="Request a Callback"
+              >
+                📞
+              </button>
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Ask Q-Master ANY doubt..."
-                className="flex-1 rounded-full border border-[#CFE3DD] bg-[#F6FAF9] px-3.5 py-2 text-xs text-brand-ink outline-none focus:border-[#0E937E]"
+                placeholder="Ask anything about Q-School..."
+                className="flex-1 rounded-full border border-[#CFE3DD] bg-[#F6FAF9] px-3.5 py-2 text-xs text-brand-ink outline-none focus:border-[#0E937E] focus:bg-white transition"
               />
               <button
                 type="submit"
                 disabled={!query.trim() || loading}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#054038] text-white disabled:opacity-40"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#054038] text-white transition hover:bg-[#0E937E] disabled:opacity-40"
+                aria-label="Send message"
               >
                 ➔
               </button>
