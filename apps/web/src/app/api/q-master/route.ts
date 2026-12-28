@@ -74,12 +74,21 @@ async function tryGeminiLlm(
     parts: [{ text: t.text.slice(0, 800) }],
   }));
 
-  const models = ["gemini-2.0-flash", "gemini-1.5-flash"];
-  for (const model of models) {
-    try {
-      const r = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
+  const models = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-1.5-flash"];
+  const endpoints = apiKey.startsWith("AQ.")
+    ? [
+        (m: string) => `https://aiplatform.googleapis.com/v1/publishers/google/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        (m: string) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      ]
+    : [
+        (m: string) => `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        (m: string) => `https://aiplatform.googleapis.com/v1/publishers/google/models/${m}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      ];
+
+  for (const makeUrl of endpoints) {
+    for (const model of models) {
+      try {
+        const r = await fetch(makeUrl(model), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           signal: AbortSignal.timeout(10_000),
@@ -88,14 +97,14 @@ async function tryGeminiLlm(
             contents: [...recent, { role: "user", parts: [{ text: message }] }],
             generationConfig: { temperature: 0.3, maxOutputTokens: 500 },
           }),
-        },
-      );
-      if (!r.ok) continue;
-      const j = await r.json();
-      const out = j?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (typeof out === "string" && out.trim()) return out.trim();
-    } catch {
-      // try next model or fall back to built-in RAG engine
+        });
+        if (!r.ok) continue;
+        const j = await r.json();
+        const out = j?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (typeof out === "string" && out.trim()) return out.trim();
+      } catch {
+        // try next model/endpoint or fall back to built-in RAG engine
+      }
     }
   }
   return null;
